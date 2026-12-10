@@ -1,13 +1,14 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LAPIS Roman: CERIDWEN fits</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
 <style>
 :root{--ink:#1d1d1f;--grey:#6b6e75;--line:#e3e4e8;--bg:#fafafa;--crim:#dc143c;--blue:#6170b9;--hl:#fff3f5}
 *{box-sizing:border-box}body{margin:0;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:var(--bg)}
 header{padding:18px 24px 10px;border-bottom:1px solid var(--line);background:#fff}
 h1{font-size:20px;margin:0 0 4px}header p{margin:2px 0;color:var(--grey);max-width:1100px}
 a{color:var(--blue)}.dl a{display:inline-block;margin:6px 10px 0 0;padding:5px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;text-decoration:none}
-main{display:grid;grid-template-columns:minmax(560px,1fr) minmax(520px,720px);gap:16px;padding:14px 24px}
+main{display:grid;grid-template-columns:minmax(520px,1fr) minmax(560px,860px);gap:16px;padding:14px 24px}
 @media(max-width:1200px){main{grid-template-columns:1fr}}
 .panel{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px}
 .filters{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end;margin-bottom:10px}
@@ -29,7 +30,11 @@ td.flag{color:var(--crim);text-align:left;max-width:160px;overflow:hidden;text-o
 .kv{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 14px;font-size:13px;margin:8px 0}.kv div span{color:var(--grey);display:block;font-size:11px}
 .cap{font-size:12px;color:var(--grey);margin-top:8px}.nofig{padding:40px;text-align:center;color:var(--grey);border:1px dashed var(--line);border-radius:6px}
 details{margin-top:12px}summary{cursor:pointer;color:var(--grey)}.ov img{width:100%;margin-top:8px;border:1px solid var(--line)}
-.sticky{position:sticky;top:14px}
+.sticky{position:sticky;top:14px;max-height:calc(100vh - 28px);overflow:auto}
+.ctl{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:13px;margin:6px 0}.ctl .ck{display:flex;gap:5px;align-items:center;cursor:pointer}
+.ctl button{font:inherit;font-size:12px;padding:3px 8px;border:1px solid var(--line);background:#fff;border-radius:5px;cursor:pointer}.ctl button:hover{border-color:var(--grey)}
+.sw{display:inline-block;width:12px;height:3px;border-radius:2px}.row2{display:flex;gap:8px;align-items:center}.row2>div{flex:1;min-width:0}
+.cut{flex:0 0 200px!important}.cut img{width:200px;height:200px;object-fit:cover;border:1px solid var(--line);border-radius:6px}
 </style><meta name="robots" content="noindex,nofollow">
 <style>body.locked header,body.locked main{display:none}#lock{min-height:100vh;display:flex;align-items:center;justify-content:center}
 #lock form{background:#fff;border:1px solid #e3e4e8;border-radius:10px;padding:28px 32px;width:340px;text-align:center}
@@ -75,17 +80,82 @@ return crypto.subtle.deriveKey({name:"PBKDF2",salt:u8(CFG.salt),iterations:CFG.i
 const decBuf=async b=>new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},KEY,b.slice(12)));
 async function dec(p){const r=await fetch(p+".bin");if(!r.ok)throw new Error(p);return decBuf(new Uint8Array(await r.arrayBuffer()));}
 const MIME={png:"image/png",fits:"application/fits",csv:"text/csv"};
+const JS=async p=>JSON.parse(new TextDecoder().decode(await dec(p)));
 const IMG=async p=>URL.createObjectURL(new Blob([await dec(p)],{type:"image/png"}));
 const DL=async p=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([await dec(p)],{type:MIME[p.split(".").pop()]||"application/octet-stream"}));a.download=p;a.click();};
 async function unlock(k){KEY=k;await decBuf(u8(CFG.check));const D=JSON.parse(new TextDecoder().decode(await dec("data.json")));
-document.getElementById("lock").remove();document.body.classList.remove("locked");main(D,IMG,DL);}
+document.getElementById("lock").remove();document.body.classList.remove("locked");main(D,IMG,DL,JS);}
 async function login(e){e&&e.preventDefault();const m=document.getElementById("lmsg");m.textContent="Checking...";
 try{const k=await derive(document.getElementById("pw").value);await unlock(k);
 sessionStorage.setItem("lapisk",btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.exportKey("raw",k)))));}
 catch(err){KEY=null;m.textContent="Wrong password.";}}
 document.addEventListener("DOMContentLoaded",async()=>{document.getElementById("lf").onsubmit=login;const s=sessionStorage.getItem("lapisk");
 if(s){try{await unlock(await crypto.subtle.importKey("raw",u8(s),"AES-GCM",false,["decrypt"]));}catch(e){sessionStorage.removeItem("lapisk");}}});
-function main(D,IMG,DL){
+function main(D,IMG,DL,JS){
+let COMMON=null;const FITC={};const MC={uniform:["#dc143c","free z"],lowz:["#6170b9","z < 4"]};
+const VIEW={uniform:true,lowz:true,data:true,mphot:true,filt:true,eazy:true,zspec:true,ylog:false};let XR=[Math.log10(0.3),Math.log10(5)];
+const h2f=h=>{const s=(h&0x8000)?-1:1,e=(h>>10)&31,f=h&1023;if(e===0)return s*Math.pow(2,-14)*(f/1024);if(e===31)return f?NaN:s*Infinity;return s*Math.pow(2,e-15)*(1+f/1024);};
+const unf16=b=>{const u=Uint8Array.from(atob(b),c=>c.charCodeAt(0));const v=new Uint16Array(u.buffer);return Array.from(v,x=>Math.pow(10,h2f(x)));};
+const PF={family:'-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif',size:12,color:"#1d1d1f"};
+const AX={showline:true,mirror:true,linecolor:"#1d1d1f",ticks:"inside",zeroline:false,gridcolor:"#f0f0f2"};
+const q=(a,p)=>{const s=a.filter(Number.isFinite).sort((x,y)=>x-y);return s.length?s[Math.min(s.length-1,Math.floor(p*s.length))]:NaN;};
+async function loadFit(id){if(!COMMON)COMMON=await JS("fit/common.json");if(!FITC[id]){const F=await JS(`fit/${id}.json`);
+for(const m of ["uniform","lowz"])if(F[m]){F[m].x=COMMON.wave_rest.map(w=>w*(1+F[m].zbest)/1e4);F[m].y=unf16(F[m].spec);}FITC[id]=F;}return FITC[id];}
+const modes=F=>["uniform","lowz"].filter(m=>F[m]);
+function yr(F){const lo=Math.pow(10,XR[0]),hi=Math.pow(10,XR[1]);let v=[],sp=[];const o=F.obs;
+if(VIEW.data)o.f.forEach((f,i)=>{const p=COMMON.filters[o.bands[i]].piv;if(p>=lo&&p<=hi&&f!==null){v.push(f+o.e[i]);}});
+for(const m of modes(F))if(VIEW[m]){F[m].x.forEach((x,i)=>{if(x>=lo&&x<=hi)sp.push(F[m].y[i]);});if(VIEW.mphot)F[m].phot.forEach((p,i)=>{const w=COMMON.filters[o.bands[i]].piv;if(w>=lo&&w<=hi)v.push(p);});}
+const top=Math.max(...v.filter(Number.isFinite),q(sp,0.98)||0,1e-3)*1.3;
+if(VIEW.ylog){const b=Math.max(top*1e-4,(q(sp.filter(x=>x>0),0.03)||top*1e-3)*0.5);return [Math.log10(b),Math.log10(top*1.5)];}
+const lows=VIEW.data?o.f.map((f,i)=>f-o.e[i]).filter(Number.isFinite):[];return [Math.min(-0.12*top,1.2*Math.min(0,...lows)),top];}
+function plotSED(F){const o=F.obs,T=[],piv=o.bands.map(b=>COMMON.filters[b].piv),hw=o.bands.map(b=>COMMON.filters[b].hw);
+if(VIEW.filt)for(const b of o.bands){const c=COMMON.filters[b];T.push({x:c.w,y:c.t,yaxis:"y3",mode:"lines",line:{color:"#9a9ca3",width:0.8},fill:"tozeroy",fillcolor:"rgba(200,202,208,0.35)",hoverinfo:"skip",showlegend:false});}
+const ms=modes(F);ms.forEach((m,k)=>{if(!VIEW[m])return;const d=F[m],[c,l]=MC[m];
+T.push({x:d.x,y:d.y,mode:"lines",line:{color:c,width:1},name:`${l}: z_best = ${d.zbest.toFixed(2)}`,hovertemplate:"λ %{x:.3f} µm<br>f<sub>ν</sub> %{y:.4g} nJy<extra>"+l+"</extra>"});
+if(VIEW.mphot){T.push({x:piv,y:d.phot,mode:"markers",marker:{symbol:"square-open",size:10,color:c,line:{width:2}},name:`${l}: model photometry`,
+ error_y:{type:"data",symmetric:false,array:d.p84.map((v,i)=>v-d.phot[i]),arrayminus:d.phot.map((v,i)=>v-d.p16[i]),color:c,thickness:1,width:0},
+ customdata:o.bands,hovertemplate:"%{customdata}: %{y:.4g} nJy<extra>"+l+" (best; bar = 16–84% of posterior)</extra>"});
+ T.push({x:piv.map(p=>p*Math.pow(10,0.008*(2*k-1)*(ms.length>1))),y:d.chi,yaxis:"y2",mode:"markers",marker:{symbol:"square-open",size:8,color:c,line:{width:2}},showlegend:false,customdata:o.bands,hovertemplate:"%{customdata}: χ = %{y:.2f}<extra>"+l+"</extra>"});}});
+if(VIEW.data)T.push({x:piv,y:o.f,mode:"markers",marker:{color:"#1d1d1f",size:8},name:"data",error_y:{type:"data",array:o.e,color:"#1d1d1f",thickness:1.2,width:0},error_x:{type:"data",array:hw,color:"#1d1d1f",thickness:1.2,width:0},customdata:o.bands,hovertemplate:"%{customdata}: %{y:.4g} ± %{error_y.array:.3g} nJy<extra>data</extra>"});
+const cm=Math.max(2,...ms.flatMap(m=>F[m].chi.map(Math.abs)))*1.2;
+const L={font:PF,margin:{l:62,r:12,t:8,b:46},height:430,showlegend:true,legend:{x:0.01,y:0.99,bgcolor:"rgba(255,255,255,0.8)"},hovermode:"closest",
+xaxis:{...AX,type:"log",range:XR,title:{text:"λ<sub>obs</sub> [µm]"},anchor:"y2"},
+yaxis:{...AX,domain:[0.3,1],range:yr(F),type:VIEW.ylog?"log":"linear",title:{text:"f<sub>ν</sub> [nJy]"}},
+yaxis2:{...AX,domain:[0,0.24],range:[-cm,cm],title:{text:"χ"},zeroline:true,zerolinecolor:"#9a9ca3"},
+yaxis3:{overlaying:"y",range:[0,4],visible:false,fixedrange:true},
+shapes:[{type:"rect",xref:"paper",yref:"y2",x0:0,x1:1,y0:-1,y1:1,fillcolor:"rgba(200,202,208,0.35)",line:{width:0},layer:"below"}]};
+Plotly.react("psed",T,L,{responsive:true,displaylogo:false,modeBarButtonsToRemove:["select2d","lasso2d","autoScale2d"]});
+const el=$("psed");el.removeAllListeners&&el.removeAllListeners("plotly_relayout");
+el.on("plotly_relayout",e=>{if(e["xaxis.range[0]"]!==undefined){XR=[e["xaxis.range[0]"],e["xaxis.range[1]"]];if(e["yaxis.range[0]"]===undefined)Plotly.relayout("psed",{"yaxis.range":yr(F)});}});}
+function plotPZ(F){const ms=modes(F),zmax=Math.max(10,...ms.map(m=>q(F[m].z,0.995)+0.5)),nb=60,bw=zmax/nb,T=[],sh=[];let ym=0;
+for(const m of ms){if(!VIEW[m])continue;const h=new Array(nb).fill(0);F[m].z.forEach(z=>{const i=Math.min(nb-1,Math.floor(z/bw));h[i]++;});
+const y=h.map(c=>c/F[m].z.length/bw),x=h.map((c,i)=>i*bw);x.push(zmax);y.push(y[nb-1]);ym=Math.max(ym,...y);const [c,l]=MC[m],zq=F[m].zq;
+T.push({x,y,mode:"lines",line:{shape:"hv",color:c,width:1.5},fill:"tozeroy",fillcolor:c+"40",name:`${l}: ${zq[1].toFixed(2)} [${zq[0].toFixed(2)}, ${zq[2].toFixed(2)}]`,hovertemplate:"z %{x:.2f}: p %{y:.3f}<extra>"+l+"</extra>"});}
+const vl=(z,dash,col,name)=>{T.push({x:[z,z],y:[0,ym*1.15],mode:"lines",line:{dash,color:col,width:1.5},name,hovertemplate:name+"<extra></extra>"});};
+if(VIEW.eazy&&F.eazy!==null)vl(F.eazy,"dash","#6b6e75",`EAZY z_a = ${F.eazy.toFixed(2)}`);
+if(VIEW.zspec&&F.zspec!==null)vl(F.zspec,"dot","#1d1d1f",`z_spec = ${F.zspec.toFixed(3)}`);
+Plotly.react("ppz",T,{font:PF,margin:{l:50,r:10,t:8,b:42},height:300,legend:{x:0.99,xanchor:"right",y:0.99,bgcolor:"rgba(255,255,255,0.8)"},
+xaxis:{...AX,range:[0,zmax],title:{text:"z"}},yaxis:{...AX,rangemode:"tozero",title:{text:"p(z)"}}},{responsive:true,displaylogo:false});}
+function plotSFH(F){const T=[],t=COMMON.t_yr;let hi=1e-3;
+for(const m of modes(F)){if(!VIEW[m])continue;const [c,l]=MC[m],[a,b,d]=F[m].sfh.map(s=>s.map(v=>Math.max(v,1e-4)));hi=Math.max(hi,...d);
+T.push({x:t,y:a,mode:"lines",line:{width:0},showlegend:false,hoverinfo:"skip"});
+T.push({x:t,y:d,mode:"lines",line:{width:0},fill:"tonexty",fillcolor:c+"40",showlegend:false,hoverinfo:"skip"});
+T.push({x:t,y:b,mode:"lines",line:{color:c,width:2},name:`${l}: log M* ${F[m].mq[1].toFixed(2)}, log SFR10 ${F[m].sfr10q?F[m].sfr10q[1].toFixed(2):"–"}`,hovertemplate:"t<sub>lb</sub> %{x:.3g} yr: SFR %{y:.3g} M☉/yr<extra>"+l+"</extra>"});}
+Plotly.react("psfh",T,{font:PF,margin:{l:56,r:10,t:8,b:42},height:300,legend:{x:0.99,xanchor:"right",y:0.99,bgcolor:"rgba(255,255,255,0.8)"},
+xaxis:{...AX,type:"log",range:[6,Math.log10(1.4e10)],title:{text:"lookback time [yr]"},exponentformat:"power"},
+yaxis:{...AX,type:"log",range:[Math.log10(Math.max(1e-4,hi*1e-5)),Math.log10(hi*30)],title:{text:"SFR [M☉ yr<sup>−1</sup>]"},exponentformat:"power"}},{responsive:true,displaylogo:false});}
+function plotAll(F){plotSED(F);plotPZ(F);plotSFH(F);}
+async function viewer(id,hasCut){const box=$("viewer");box.innerHTML='<div class="nofig">Loading fit…</div>';let F;
+try{F=await loadFit(id);}catch(e){box.innerHTML='<div class="nofig">Could not load the fit data.</div>';return;}if(sel!==id)return;
+const ms=modes(F),ck=(k,l,c)=>`<label class="ck"><input type="checkbox" data-v="${k}"${VIEW[k]?" checked":""}>${c?`<span class="sw" style="background:${c}"></span>`:""}${l}</label>`;
+box.innerHTML=`<div class="ctl">${ms.map(m=>ck(m,MC[m][1]+" fit",MC[m][0])).join("")}${ck("data","data")}${ck("mphot","model photometry, χ")}${ck("filt","filters")}${F.eazy!==null?ck("eazy","EAZY z"):""}${F.zspec!==null?ck("zspec","z<sub>spec</sub>"):""}${ck("ylog","log f<sub>ν</sub>")}</div>
+<div class="ctl">λ range: <button data-x="0.42,2.6">Roman bands</button><button data-x="0.3,5">0.3–5 µm</button><button data-x="0.1,6">0.1–6 µm</button><button data-x="rest">rest UV–NIR</button> <span class="muted">drag to zoom, double-click to reset</span></div>
+<div id="psed"></div><div class="row2">${hasCut?`<div class="cut"><img data-src="cut/${id}.png" alt="cutout"></div>`:""}<div id="ppz"></div></div><div id="psfh"></div>`;
+box.querySelectorAll("input[data-v]").forEach(i=>i.onchange=()=>{VIEW[i.dataset.v]=i.checked;plotAll(F);});
+box.querySelectorAll("button[data-x]").forEach(b=>b.onclick=()=>{let r;if(b.dataset.x==="rest"){const z=F.uniform.zbest;r=[0.09*(1+z),2.5*(1+z)];}else r=b.dataset.x.split(",").map(Number);
+XR=r.map(Math.log10);Plotly.relayout("psed",{"xaxis.range":XR,"yaxis.range":yr(F)});});
+loadImgs(box);plotAll(F);}
+
 const loadImgs=el=>el.querySelectorAll("img[data-src]").forEach(async im=>{const p=im.dataset.src;im.removeAttribute("data-src");try{im.src=await IMG(p);}catch(e){im.alt="could not load "+p;}});
 document.querySelectorAll("[data-dl]").forEach(a=>a.onclick=e=>{e.preventDefault();DL(a.dataset.dl);});
 $("ov").addEventListener("toggle",()=>loadImgs($("ov")));
@@ -111,22 +181,24 @@ $("tb").innerHTML=f.slice(page*PS,page*PS+PS).map(r=>`<tr data-id="${r[I.id]}"${
 if(c[2]===-1)return `<td class="flag" title="${v}">${v}</td>`;return `<td>${v===null||v===undefined?'<span class=muted>&ndash;</span>':(c[2]?(+v).toFixed(c[2]):v)}</td>`;}).join("")+"</tr>").join("");
 document.querySelectorAll("#tb tr").forEach(tr=>tr.onclick=()=>show(+tr.dataset.id));}
 const fx=(v,n=2)=>v===null||v===undefined?"&ndash;":(+v).toFixed(n);
-function show(id){sel=id;const r=R.find(x=>x[I.id]===id);document.querySelectorAll("#tb tr").forEach(tr=>tr.classList.toggle("sel",+tr.dataset.id===id));
+function show(id){sel=id;if(location.hash!=="#"+id)history.replaceState(null,"","#"+id);const r=R.find(x=>x[I.id]===id);document.querySelectorAll("#tb tr").forEach(tr=>tr.classList.toggle("sel",+tr.dataset.id===id));
 const sn=r[I.sn].map((v,i)=>`${["F062","F106","F146","F158","F213"][i]} ${v===null?"&ndash;":v.toFixed(1)}`).join(" &middot; ");
 const low=r[I.lz50]!==null;
 $("detail").innerHTML=`<h2>ID ${id}${r[I.flag]?` <span style="color:var(--crim);font-size:13px;font-weight:400">${r[I.flag]}</span>`:""}</h2>
 <div class="cap">RA ${fx(r[I.ra],6)}, Dec ${fx(r[I.dec],6)} &middot; S/N ${sn}</div>
-${r[I.fig]?`<img data-src="figs/${id}.png" alt="fit of ${id}">`:`<div class="nofig">${r[I.st]==="OK"?"No figure for this source yet.":"Not fitted: no valid band in the input catalogue."}</div>`}
+${r[I.st]==="OK"?'<div id="viewer"></div>':'<div class="nofig">Not fitted: no valid band in the input catalogue.</div>'}
 <div class="kv"><div><span>z free (median [16, 84])</span>${fx(r[I.z50])} [${fx(r[I.z16])}, ${fx(r[I.z84])}]</div><div><span>z best (free)</span>${fx(r[I.zb])}</div><div><span>P(z &gt; 6)</span>${fx(r[I.p6])}</div>
 <div><span>z &lt; 4 fit: median / best</span>${low?fx(r[I.lz50])+" / "+fx(r[I.lzb]):"not run"}</div><div><span>&chi;&sup2;<sub>min</sub> free / z&lt;4</span>${fx(r[I.c2f])} / ${low?fx(r[I.c2l]):"&ndash;"}</div><div><span>&Delta;lnZ (free &minus; z&lt;4)</span>${low?fx(r[I.dlnz]):"&ndash;"}</div>
 <div><span>log M*/M&#8857; free</span>${fx(r[I.m])} [${fx(r[I.mq][0])}, ${fx(r[I.mq][1])}]</div><div><span>log SFR<sub>10</sub> free</span>${fx(r[I.sfr])} [${fx(r[I.sq][0])}, ${fx(r[I.sq][1])}]</div><div><span>M<sub>UV</sub> / A<sub>V</sub> free</span>${fx(r[I.muv])} / ${fx(r[I.av])}</div>
 <div><span>log M* / log SFR<sub>10</sub>, z&lt;4</span>${low?fx(r[I.lm])+" / "+fx(r[I.ls]):"&ndash;"}</div><div><span>EAZY z<sub>a</sub></span>${fx(r[I.ez])}</div><div><span>z<sub>spec</sub></span>${r[I.zs]===null?"&ndash;":fx(r[I.zs],4)+` <span class=muted>(${r[I.zsrc]}, ${r[I.zflag].replace(/_/g," ")})</span>`}</div></div>
-<div class="cap">The figure shows (a) the Roman colour cutout where available, (b) the observed fluxes (black, 1&sigma; with the 5 per cent floor; bars span the filter widths; grey curves are the filter transmissions) with the maximum-likelihood spectrum and model photometry of each fit, and below it &chi; per band; (c) the redshift posteriors with the EAZY z<sub>a</sub> dashed and, where available, z<sub>spec</sub> dotted; (d) the star-formation history, median and 16&ndash;84 per cent range. Crimson: redshift free (uniform 0.01&ndash;22). Blue: redshift forced below 4.</div>`;loadImgs($("detail"));}
+<div class="cap">Top: observed fluxes (black, 1&sigma; with the 5 per cent floor; horizontal bars span the filter widths; grey curves are the filter transmissions) with the maximum-likelihood spectrum of each fit and its model photometry (open squares; vertical bars give the 16&ndash;84 per cent range of the posterior model photometry), and below it &chi; = (data &minus; model)/&sigma; per band. Middle: Roman colour cutout where available, and the redshift posteriors with the EAZY z<sub>a</sub> dashed and z<sub>spec</sub> dotted. Bottom: star-formation history, median and 16&ndash;84 per cent range. Crimson: redshift free (uniform 0.01&ndash;22). Blue: redshift forced below 4. Tick the boxes to show or hide each fit and element; hover for values.${r[I.fig]?` <a href="#" id="pngdl">Static figure (PNG)</a>`:""}</div>`;
+if(r[I.st]==="OK")viewer(id,D.cut.includes(id));const pd=$("pngdl");if(pd)pd.onclick=async e=>{e.preventDefault();window.open(await IMG(`figs/${id}.png`));};}
 document.querySelectorAll(".filters input").forEach(e=>e.oninput=()=>{page=0;draw();});
 document.querySelectorAll(".presets button").forEach(b=>b.onclick=()=>{["fid","zmin","zmax","pmin","snmin","n3min"].forEach(i=>$(i).value="");$("haslow").checked=false;$("flagged").checked=false;$("haszs").checked=false;
 const p=b.dataset.p;if(p==="hz"||p==="hzdet"){$("pmin").value=0.5;sortk=1;sortd=-1;}if(p==="hzdet")$("n3min").value=2;if(p==="flag")$("flagged").checked=true;if(p==="zs")$("haszs").checked=true;page=0;draw();});
 $("prev").onclick=()=>{page=Math.max(0,page-1);draw();};$("next").onclick=()=>{page++;draw();};
 draw();
+const fromHash=()=>{const h=+location.hash.slice(1);if(h&&R.some(r=>r[I.id]===h))show(h);};window.addEventListener("hashchange",fromHash);fromHash();
 }
 
 </script></body></html>
