@@ -67,7 +67,7 @@ details{margin-top:12px}summary{cursor:pointer;color:var(--grey)}.ov img{width:1
 </main>
 <script>
 const $=s=>document.getElementById(s);
-const CFG={"salt":"6kkVmVDu0MlgSc9XrN0EEQ==","iter":600000,"check":"IulZrMzqTsgOZjCrhoQY3hfqDsJSznI1MgdM9W8/RaXFjxWwGmkQBS7G"};let KEY=null;
+const CFG={"salt":"hQcf8CHkJtNz/iC9CnJv1g==","iter":600000,"check":"kSmBjPLTrExA9ObXzI3Tr7UkKkPDDwIMNLwXJXssPXgauff5qh37AFwY"};let KEY=null;
 const u8=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function derive(pw){const b=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
 return crypto.subtle.deriveKey({name:"PBKDF2",salt:u8(CFG.salt),iterations:CFG.iter,hash:"SHA-256"},b,{name:"AES-GCM",length:256},true,["decrypt"]);}
