@@ -40,7 +40,7 @@ details{margin-top:12px}summary{cursor:pointer;color:var(--grey)}.ov img{width:1
 <header>
 <h1>LAPIS Roman WFI tile: CERIDWEN SED fits</h1>
 <p id="sub"></p>
-<p>Each source is fitted twice where noted: with the redshift free and with it forced below 4. Values are posterior medians with 16&ndash;84 per cent ranges. Click a row to see its fit.</p>
+<p>Spectroscopic redshifts (mostly Euclid DR1 grism candidates, matched within 0.3&Prime;) are shown where available. Each source is fitted twice where noted: with the redshift free and with it forced below 4. Values are posterior medians with 16&ndash;84 per cent ranges. Click a row to see its fit.</p>
 <div class="dl"><a href="#" data-dl="lapis_roman_ceridwen_v1.fits">Download catalogue (FITS)</a><a href="#" data-dl="lapis_roman_ceridwen_v1.csv">Download catalogue (CSV)</a></div>
 </header>
 <main>
@@ -54,9 +54,10 @@ details{margin-top:12px}summary{cursor:pointer;color:var(--grey)}.ov img{width:1
 <label>bands S/N&gt;3 &ge;<input id="n3min" type="number" step="1" min="0" max="5"></label>
 <label class="ck"><input id="haslow" type="checkbox"> has z&lt;4 fit</label>
 <label class="ck"><input id="flagged" type="checkbox"> flagged</label>
+<label class="ck"><input id="haszs" type="checkbox"> has z<sub>spec</sub></label>
 <label class="ck"><input id="hidefail" type="checkbox" checked> hide unfitted</label>
 </div>
-<div class="presets">Presets: <button data-p="all">all</button> <button data-p="hz">P(z&gt;6) &gt; 0.5</button> <button data-p="hzdet">P(z&gt;6) &gt; 0.5, &ge;2 bands S/N&gt;3</button> <button data-p="flag">flagged</button></div>
+<div class="presets">Presets: <button data-p="all">all</button> <button data-p="hz">P(z&gt;6) &gt; 0.5</button> <button data-p="hzdet">P(z&gt;6) &gt; 0.5, &ge;2 bands S/N&gt;3</button> <button data-p="flag">flagged</button> <button data-p="zs">with z<sub>spec</sub></button></div>
 <div class="count" id="count"></div>
 <div class="tw"><table><thead><tr id="hd"></tr></thead><tbody id="tb"></tbody></table></div>
 <div class="pager"><button id="prev">&lsaquo; prev</button><span id="pg"></span><button id="next">next &rsaquo;</button></div>
@@ -88,11 +89,11 @@ function main(D,IMG,DL){
 const loadImgs=el=>el.querySelectorAll("img[data-src]").forEach(async im=>{const p=im.dataset.src;im.removeAttribute("data-src");try{im.src=await IMG(p);}catch(e){im.alt="could not load "+p;}});
 document.querySelectorAll("[data-dl]").forEach(a=>a.onclick=e=>{e.preventDefault();DL(a.dataset.dl);});
 $("ov").addEventListener("toggle",()=>loadImgs($("ov")));
-const I={id:0,ra:1,dec:2,st:3,z16:4,z50:5,z84:6,zb:7,p6:8,lz50:9,lzb:10,dchi:11,dlnz:12,m:13,sfr:14,muv:15,ez:16,sn:17,flag:18,fig:19,c2f:20,c2l:21,lnzf:22,lnzl:23,mq:24,sq:25,lm:26,ls:27,av:28};
+const I={id:0,ra:1,dec:2,st:3,z16:4,z50:5,z84:6,zb:7,p6:8,lz50:9,lzb:10,dchi:11,dlnz:12,m:13,sfr:14,muv:15,ez:16,sn:17,flag:18,fig:19,c2f:20,c2l:21,lnzf:22,lnzl:23,mq:24,sq:25,lm:26,ls:27,av:28,zs:29,zsrc:30,zflag:31};
 const R=D.rows.map(r=>{const sn=r[I.sn].filter(x=>x!==null);r.snmax=sn.length?Math.max(...sn):null;r.n3=sn.filter(x=>x>3).length;return r;});
 const C=[["ID",r=>r[I.id],0],["z free",r=>r[I.z50],2,r=>r[I.z50]===null?"":`${r[I.z50].toFixed(2)} <span class=muted>[${r[I.z16].toFixed(1)}, ${r[I.z84].toFixed(1)}]</span>`],
 ["P(z>6)",r=>r[I.p6],2],["z best",r=>r[I.zb],2],["z<4",r=>r[I.lz50],2],["Δχ²",r=>r[I.dchi],2],["ΔlnZ",r=>r[I.dlnz],2],
-["log M*",r=>r[I.m],2],["log SFR10",r=>r[I.sfr],2],["M_UV",r=>r[I.muv],2],["EAZY",r=>r[I.ez],2],["max S/N",r=>r.snmax,1],["flag",r=>r[I.flag],-1]];
+["log M*",r=>r[I.m],2],["log SFR10",r=>r[I.sfr],2],["M_UV",r=>r[I.muv],2],["EAZY",r=>r[I.ez],2],["z spec",r=>r[I.zs],3],["max S/N",r=>r.snmax,1],["flag",r=>r[I.flag],-1]];
 let sortk=1,sortd=-1,page=0,sel=null;const PS=100;
 $("sub").textContent=`${D.prov.N_FIT} sources fitted (${D.prov.N_LOWZ} also with z < 4), CERIDWEN ${D.prov.CW_VER}, ${D.prov.APERTURE} photometry in five Roman bands. Built ${D.built}.`;
 $("prov").innerHTML=`CERIDWEN ${D.prov.CW_VER} (commit ${D.prov.CW_COMIT}); input catalogue ${D.prov.CATALOG}; aperture ${D.prov.APERTURE}; ${Math.round(D.prov.ERRFLOOR*100)} per cent error floor.<br>Nested sampling: ${D.prov.NLIVE} live points, ${D.prov.NDELETE} deleted per step, ${D.prov.NINNER} inner steps, &Delta;lnZ tolerance ${D.prov.LOGZTOL}, ${D.prov.KERNEL} slice kernel.<br>Redshift prior: free ${D.prov.FREE_ZP}, forced low ${D.prov.LOWZ_ZP}. Other priors: ${D.prov.priors.join("; ")}.<br>&Delta;&chi;&sup2; = &chi;&sup2;<sub>min</sub>(z&lt;4) &minus; &chi;&sup2;<sub>min</sub>(free); &Delta;lnZ = lnZ(free) &minus; lnZ(z&lt;4), positive values favour the free-redshift solution.`;
@@ -101,7 +102,7 @@ document.querySelectorAll("#hd th").forEach(th=>th.onclick=()=>{const k=+th.data
 const num=id=>{const v=$(id).value;return v===""?null:+v;};
 function filt(){const id=$("fid").value.trim(),zmin=num("zmin"),zmax=num("zmax"),pmin=num("pmin"),snm=num("snmin"),n3=num("n3min");
 return R.filter(r=>(!id||String(r[I.id]).startsWith(id))&&(!$("hidefail").checked||r[I.st]==="OK")&&(zmin===null||(r[I.z50]!==null&&r[I.z50]>=zmin))&&(zmax===null||(r[I.z50]!==null&&r[I.z50]<=zmax))
-&&(pmin===null||(r[I.p6]!==null&&r[I.p6]>=pmin))&&(snm===null||(r.snmax!==null&&r.snmax>=snm))&&(n3===null||r.n3>=n3)&&(!$("haslow").checked||r[I.lz50]!==null)&&(!$("flagged").checked||r[I.flag]));}
+&&(pmin===null||(r[I.p6]!==null&&r[I.p6]>=pmin))&&(snm===null||(r.snmax!==null&&r.snmax>=snm))&&(n3===null||r.n3>=n3)&&(!$("haslow").checked||r[I.lz50]!==null)&&(!$("flagged").checked||r[I.flag])&&(!$("haszs").checked||r[I.zs]!==null));}
 function draw(){const f=filt(),g=C[sortk][1];f.sort((a,b)=>{const x=g(a),y=g(b);if(x===null||x==="")return 1;if(y===null||y==="")return -1;return (x>y?1:x<y?-1:0)*sortd;});
 const np=Math.max(1,Math.ceil(f.length/PS));page=Math.min(page,np-1);
 $("count").textContent=`${f.length} of ${R.length} sources`;$("pg").textContent=`page ${page+1} / ${np}`;
@@ -119,11 +120,11 @@ ${r[I.fig]?`<img data-src="figs/${id}.png" alt="fit of ${id}">`:`<div class="nof
 <div class="kv"><div><span>z free (median [16, 84])</span>${fx(r[I.z50])} [${fx(r[I.z16])}, ${fx(r[I.z84])}]</div><div><span>z best (free)</span>${fx(r[I.zb])}</div><div><span>P(z &gt; 6)</span>${fx(r[I.p6])}</div>
 <div><span>z &lt; 4 fit: median / best</span>${low?fx(r[I.lz50])+" / "+fx(r[I.lzb]):"not run"}</div><div><span>&chi;&sup2;<sub>min</sub> free / z&lt;4</span>${fx(r[I.c2f])} / ${low?fx(r[I.c2l]):"&ndash;"}</div><div><span>&Delta;lnZ (free &minus; z&lt;4)</span>${low?fx(r[I.dlnz]):"&ndash;"}</div>
 <div><span>log M*/M&#8857; free</span>${fx(r[I.m])} [${fx(r[I.mq][0])}, ${fx(r[I.mq][1])}]</div><div><span>log SFR<sub>10</sub> free</span>${fx(r[I.sfr])} [${fx(r[I.sq][0])}, ${fx(r[I.sq][1])}]</div><div><span>M<sub>UV</sub> / A<sub>V</sub> free</span>${fx(r[I.muv])} / ${fx(r[I.av])}</div>
-<div><span>log M* / log SFR<sub>10</sub>, z&lt;4</span>${low?fx(r[I.lm])+" / "+fx(r[I.ls]):"&ndash;"}</div><div><span>EAZY z<sub>a</sub></span>${fx(r[I.ez])}</div></div>
-<div class="cap">The figure shows (a) the Roman colour cutout where available, (b) the observed fluxes (black, 1&sigma; with the 5 per cent floor; bars span the filter widths; grey curves are the filter transmissions) with the maximum-likelihood spectrum and model photometry of each fit, and below it &chi; per band; (c) the redshift posteriors with the EAZY z<sub>a</sub> dashed; (d) the star-formation history, median and 16&ndash;84 per cent range. Crimson: redshift free (uniform 0.01&ndash;22). Blue: redshift forced below 4.</div>`;loadImgs($("detail"));}
+<div><span>log M* / log SFR<sub>10</sub>, z&lt;4</span>${low?fx(r[I.lm])+" / "+fx(r[I.ls]):"&ndash;"}</div><div><span>EAZY z<sub>a</sub></span>${fx(r[I.ez])}</div><div><span>z<sub>spec</sub></span>${r[I.zs]===null?"&ndash;":fx(r[I.zs],4)+` <span class=muted>(${r[I.zsrc]}, ${r[I.zflag].replace(/_/g," ")})</span>`}</div></div>
+<div class="cap">The figure shows (a) the Roman colour cutout where available, (b) the observed fluxes (black, 1&sigma; with the 5 per cent floor; bars span the filter widths; grey curves are the filter transmissions) with the maximum-likelihood spectrum and model photometry of each fit, and below it &chi; per band; (c) the redshift posteriors with the EAZY z<sub>a</sub> dashed and, where available, z<sub>spec</sub> dotted; (d) the star-formation history, median and 16&ndash;84 per cent range. Crimson: redshift free (uniform 0.01&ndash;22). Blue: redshift forced below 4.</div>`;loadImgs($("detail"));}
 document.querySelectorAll(".filters input").forEach(e=>e.oninput=()=>{page=0;draw();});
-document.querySelectorAll(".presets button").forEach(b=>b.onclick=()=>{["fid","zmin","zmax","pmin","snmin","n3min"].forEach(i=>$(i).value="");$("haslow").checked=false;$("flagged").checked=false;
-const p=b.dataset.p;if(p==="hz"||p==="hzdet"){$("pmin").value=0.5;sortk=1;sortd=-1;}if(p==="hzdet")$("n3min").value=2;if(p==="flag")$("flagged").checked=true;page=0;draw();});
+document.querySelectorAll(".presets button").forEach(b=>b.onclick=()=>{["fid","zmin","zmax","pmin","snmin","n3min"].forEach(i=>$(i).value="");$("haslow").checked=false;$("flagged").checked=false;$("haszs").checked=false;
+const p=b.dataset.p;if(p==="hz"||p==="hzdet"){$("pmin").value=0.5;sortk=1;sortd=-1;}if(p==="hzdet")$("n3min").value=2;if(p==="flag")$("flagged").checked=true;if(p==="zs")$("haszs").checked=true;page=0;draw();});
 $("prev").onclick=()=>{page=Math.max(0,page-1);draw();};$("next").onclick=()=>{page++;draw();};
 draw();
 }
