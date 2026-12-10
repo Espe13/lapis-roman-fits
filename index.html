@@ -118,8 +118,8 @@ if(VIEW.mphot){T.push({x:piv,y:d.phot,mode:"markers",marker:{symbol:"square-open
  T.push({x:piv.map(p=>p*Math.pow(10,0.008*(2*k-1)*(ms.length>1))),y:d.chi,yaxis:"y2",mode:"markers",marker:{symbol:"square-open",size:8,color:c,line:{width:2}},showlegend:false,customdata:o.bands,hovertemplate:"%{customdata}: χ = %{y:.2f}<extra>"+l+"</extra>"});}});
 if(VIEW.data)T.push({x:piv,y:o.f,mode:"markers",marker:{color:"#1d1d1f",size:8},name:"data",error_y:{type:"data",array:o.e,color:"#1d1d1f",thickness:1.2,width:0},error_x:{type:"data",array:hw,color:"#1d1d1f",thickness:1.2,width:0},customdata:o.bands,hovertemplate:"%{customdata}: %{y:.4g} ± %{error_y.array:.3g} nJy<extra>data</extra>"});
 const cm=Math.max(2,...ms.flatMap(m=>F[m].chi.map(Math.abs)))*1.2;
-const L={font:PF,margin:{l:62,r:12,t:8,b:46},height:430,showlegend:true,legend:{x:0.01,y:0.99,bgcolor:"rgba(255,255,255,0.8)"},hovermode:"closest",
-xaxis:{...AX,type:"log",range:XR,title:{text:"λ<sub>obs</sub> [µm]"},anchor:"y2"},
+const L={font:PF,margin:{l:62,r:12,t:58,b:46},height:470,showlegend:true,legend:{orientation:"h",x:0,y:1.02,yanchor:"bottom"},hovermode:"closest",
+xaxis:{...AX,type:"log",range:XR,title:{text:"λ<sub>obs</sub> [µm]"},anchor:"y2",tickvals:[0.1,0.2,0.3,0.5,0.7,1,1.5,2,3,5,7,10,20,30,50],ticktext:["0.1","0.2","0.3","0.5","0.7","1","1.5","2","3","5","7","10","20","30","50"]},
 yaxis:{...AX,domain:[0.3,1],range:yr(F),type:VIEW.ylog?"log":"linear",title:{text:"f<sub>ν</sub> [nJy]"}},
 yaxis2:{...AX,domain:[0,0.24],range:[-cm,cm],title:{text:"χ"},zeroline:true,zerolinecolor:"#9a9ca3"},
 yaxis3:{overlaying:"y",range:[0,4],visible:false,fixedrange:true},
