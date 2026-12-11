@@ -79,7 +79,7 @@ const u8=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function derive(pw){const b=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
 return crypto.subtle.deriveKey({name:"PBKDF2",salt:u8(CFG.salt),iterations:CFG.iter,hash:"SHA-256"},b,{name:"AES-GCM",length:256},true,["decrypt"]);}
 const decBuf=async b=>new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},KEY,b.slice(12)));
-const VER="1796993046018";
+const VER="1796994961725";
 async function dec(p){const r=await fetch(p+".bin?v="+VER);if(!r.ok)throw new Error(p);return decBuf(new Uint8Array(await r.arrayBuffer()));}
 const MIME={png:"image/png",fits:"application/fits",csv:"text/csv"};
 const JS=async p=>JSON.parse(new TextDecoder().decode(await dec(p)));
@@ -106,7 +106,10 @@ for(const m of ["uniform","lowz","circ_uniform","circ_lowz"])if(F[m]){F[m].x=COM
 const modes=F=>["uniform","lowz","circ_uniform","circ_lowz"].filter(m=>F[m]);
 const obsOf=(F,m)=>m.startsWith("circ_")?F.obs_circ:F.obs;
 const ZDASH=["dot","dash","dashdot","longdash"];
-const zmOn=F=>modes(F).flatMap(m=>(F[m].zm||[]).map((s,k)=>({m,k,s})).filter(o=>o.s.spec&&VIEW[`zm_${o.m}_${o.k}`]));
+const ZST=[[163,172,216],[244,163,192],[255,127,80],[220,20,60],[122,11,33]];
+const zcol=z=>{const u=Math.min(1,Math.max(0,Math.log1p(Math.max(0,z))/Math.log1p(15)))*(ZST.length-1),i=Math.min(ZST.length-2,Math.floor(u)),f=u-i;return "rgb("+ZST[i].map((v,j)=>Math.round(v+(ZST[i+1][j]-v)*f)).join(",")+")";};
+const zmAll=F=>modes(F).filter(m=>VIEW[m]&&(F[m].zm||[]).length>1).flatMap(m=>F[m].zm.map((s,k)=>({m,k,s})).filter(o=>VIEW[`zm_${o.m}_${o.k}`]!==false));
+const zmOn=F=>zmAll(F).filter(o=>o.s.spec);
 function yr(F){const lo=Math.pow(10,XR[0]),hi=Math.pow(10,XR[1]);let v=[],sp=[];const o=F.obs;
 if(VIEW.data)for(const oo of [o,F.obs_circ&&(VIEW.circ_uniform||VIEW.circ_lowz)?F.obs_circ:null])if(oo)oo.f.forEach((f,i)=>{const p=COMMON.filters[oo.bands[i]].piv;if(p>=lo&&p<=hi&&f!==null){v.push(f+oo.e[i]);}});
 for(const m of modes(F))if(VIEW[m]){F[m].x.forEach((x,i)=>{if(x>=lo&&x<=hi)sp.push(F[m].y[i]);});if(VIEW.mphot)F[m].phot.forEach((p,i)=>{const w=COMMON.filters[o.bands[i]].piv;if(w>=lo&&w<=hi)v.push(p);});}
@@ -117,15 +120,16 @@ const lows=VIEW.data?o.f.map((f,i)=>f-o.e[i]).filter(Number.isFinite):[];return 
 function plotSED(F){const o=F.obs,T=[],piv=o.bands.map(b=>COMMON.filters[b].piv),hw=o.bands.map(b=>COMMON.filters[b].hw);
 if(VIEW.filt)for(const b of o.bands){const c=COMMON.filters[b];T.push({x:c.w,y:c.t,yaxis:"y3",mode:"lines",line:{color:"#9a9ca3",width:0.8},fill:"tozeroy",fillcolor:"rgba(200,202,208,0.35)",hoverinfo:"skip",showlegend:false});}
 const ms=modes(F);ms.forEach((m,k)=>{if(!VIEW[m])return;const d=F[m],[c,l]=MC[m];
-T.push({x:d.x,y:d.y,mode:"lines",line:{color:c,width:1},name:`${l}: z_best = ${d.zbest.toFixed(2)}`,hovertemplate:"λ %{x:.3f} µm<br>f<sub>ν</sub> %{y:.4g} nJy<extra>"+l+"</extra>"});
+const hasZ=zmAll(F).some(o=>o.m===m);
+T.push({x:d.x,y:d.y,mode:"lines",line:{color:hasZ?"#6b6e75":c,width:1},name:`${l}: best fit, z = ${d.zbest.toFixed(2)}`,hovertemplate:"λ %{x:.3f} µm<br>f<sub>ν</sub> %{y:.4g} nJy<extra>"+l+"</extra>"});
 const oo=obsOf(F,m),pv=oo.bands.map(b=>COMMON.filters[b].piv);
 if(VIEW.mphot){T.push({x:pv,y:d.phot,mode:"markers",marker:{symbol:"square-open",size:10,color:c,line:{width:2}},name:`${l}: model photometry`,
  error_y:{type:"data",symmetric:false,array:d.p84.map((v,i)=>v-d.phot[i]),arrayminus:d.phot.map((v,i)=>v-d.p16[i]),color:c,thickness:1,width:0},
  customdata:oo.bands,hovertemplate:"%{customdata}: %{y:.4g} nJy<extra>"+l+" (best; bar = 16–84% of posterior)</extra>"});
  T.push({x:pv.map(p=>p*Math.pow(10,0.006*(k-(ms.length-1)/2))),y:d.chi,yaxis:"y2",mode:"markers",marker:{symbol:"square-open",size:8,color:c,line:{width:2}},showlegend:false,customdata:o.bands,hovertemplate:"%{customdata}: χ = %{y:.2f}<extra>"+l+"</extra>"});}});
 for(const {m,k,s} of zmOn(F)){const [c,l]=MC[m],lab=`${l}, mode ${k+1}: z = ${s.z.toFixed(2)} (${Math.round(100*s.w)}%)`,oo=obsOf(F,m),pv=oo.bands.map(b=>COMMON.filters[b].piv);
-T.push({x:s.x,y:s.y,mode:"lines",line:{color:c,width:1.2,dash:ZDASH[k%4]},name:lab,hovertemplate:"λ %{x:.3f} µm<br>f<sub>ν</sub> %{y:.4g} nJy<extra>"+lab+"</extra>"});
-if(VIEW.mphot)T.push({x:pv,y:s.phot,mode:"markers",marker:{symbol:"circle-open",size:9,color:c,line:{width:1.6}},showlegend:false,customdata:oo.bands,hovertemplate:"%{customdata}: %{y:.4g} nJy, χ² = "+s.chi2.toFixed(1)+"<extra>"+lab+"</extra>"});}
+T.push({x:s.x,y:s.y,mode:"lines",line:{color:zcol(s.z),width:1.1},opacity:0.9,name:lab,hovertemplate:"λ %{x:.3f} µm<br>f<sub>ν</sub> %{y:.4g} nJy<extra>"+lab+"</extra>"});
+if(VIEW.mphot)T.push({x:pv,y:s.phot,mode:"markers",marker:{symbol:"circle-open",size:9,color:zcol(s.z),line:{width:1.6}},showlegend:false,customdata:oo.bands,hovertemplate:"%{customdata}: %{y:.4g} nJy, χ² = "+s.chi2.toFixed(1)+"<extra>"+lab+"</extra>"});}
 if(VIEW.data&&F.obs_circ&&(VIEW.circ_uniform||VIEW.circ_lowz)){const oc=F.obs_circ;T.push({x:oc.bands.map(b=>COMMON.filters[b].piv*1.012),y:oc.f,mode:"markers",marker:{symbol:"diamond-open",color:"#1d1d1f",size:9,line:{width:1.6}},name:"data, circular aperture",error_y:{type:"data",array:oc.e,color:"#6b6e75",thickness:1.2,width:0},customdata:oc.bands,hovertemplate:"%{customdata}: %{y:.4g} nJy<extra>circular aperture (Kron-equivalent)</extra>"});}
 if(VIEW.data)T.push({x:piv,y:o.f,mode:"markers",marker:{color:"#1d1d1f",size:8},name:F.obs_circ?"data, Kron":"data",error_y:{type:"data",array:o.e,color:"#1d1d1f",thickness:1.2,width:0},error_x:{type:"data",array:hw,color:"#1d1d1f",thickness:1.2,width:0},customdata:o.bands,hovertemplate:"%{customdata}: %{y:.4g} ± %{error_y.array:.3g} nJy<extra>data</extra>"});
 const cm=Math.max(2,...ms.flatMap(m=>F[m].chi.map(Math.abs)))*1.2;
@@ -144,7 +148,7 @@ for(const m of ms){if(!VIEW[m])continue;const xs=F[m].z.map(z=>Math.log1p(z)),n=
 const y=zg.map(z=>{const g=Math.log1p(z);let s=0;for(const x of xs){const u=(g-x)/BWL;if(u*u<50)s+=Math.exp(-0.5*u*u);}return s*c0/(1+z);});
 ym=Math.max(ym,...y);const [c,l]=MC[m],zq=F[m].zq;
 T.push({x:zg,y,mode:"lines",line:{color:c,width:1.5},fill:"tozeroy",fillcolor:c+"40",name:`${l}: ${zq[1].toFixed(2)} [${zq[0].toFixed(2)}, ${zq[2].toFixed(2)}]`,hovertemplate:"z %{x:.2f}: p %{y:.3f}<extra>"+l+"</extra>"});
-if((F[m].zm||[]).length>1)F[m].zm.forEach((s,k)=>{const i=Math.min(NG-1,Math.round(s.zmed/zmax*(NG-1)));ann.push({x:s.zmed,y:y[i],text:`${k+1}: ${s.w<0.01?"<1":Math.round(100*s.w)}%`,showarrow:true,arrowhead:0,ax:0,ay:-18,font:{size:11,color:c}});});}
+if((F[m].zm||[]).length>1)F[m].zm.forEach((s,k)=>{const i=Math.min(NG-1,Math.round(s.zmed/zmax*(NG-1)));ann.push({x:s.zmed,y:y[i],text:`${k+1}: ${s.w<0.01?"<1":Math.round(100*s.w)}%`,showarrow:true,arrowhead:0,arrowcolor:zcol(s.zmed),ax:0,ay:-18,font:{size:11,color:zcol(s.zmed)}});});}
 const vl=(z,dash,col,name)=>{T.push({x:[z,z],y:[0,ym*1.15],mode:"lines",line:{dash,color:col,width:1.5},name,hovertemplate:name+"<extra></extra>"});};
 if(VIEW.eazy&&F.eazy!==null)vl(F.eazy,"dash","#6b6e75",`EAZY z_a = ${F.eazy.toFixed(2)}`);
 if(VIEW.zspec&&F.zspec!==null)vl(F.zspec,"dot","#1d1d1f",`z_spec = ${F.zspec.toFixed(3)}`);
@@ -154,7 +158,9 @@ function plotSFH(F){const T=[],t=COMMON.t_yr;let hi=1e-3;
 for(const m of modes(F)){if(!VIEW[m])continue;const [c,l]=MC[m],[a,b,d]=F[m].sfh.map(s=>s.map(v=>Math.max(v,1e-4)));hi=Math.max(hi,...d);
 T.push({x:t,y:a,mode:"lines",line:{width:0},showlegend:false,hoverinfo:"skip"});
 T.push({x:t,y:d,mode:"lines",line:{width:0},fill:"tonexty",fillcolor:c+"40",showlegend:false,hoverinfo:"skip"});
-T.push({x:t,y:b,mode:"lines",line:{color:c,width:2},name:`${l}: log M* ${F[m].mq[1].toFixed(2)}, log SFR10 ${F[m].sfr10q?F[m].sfr10q[1].toFixed(2):"–"}`,hovertemplate:"t<sub>lb</sub> %{x:.3g} yr: SFR %{y:.3g} M☉/yr<extra>"+l+"</extra>"});}
+T.push({x:t,y:b,mode:"lines",line:{color:zmAll(F).some(o=>o.m===m&&o.s.sfh)?"#6b6e75":c,width:2},name:`${l}, all modes: log M* ${F[m].mq[1].toFixed(2)}, log SFR10 ${F[m].sfr10q?F[m].sfr10q[1].toFixed(2):"–"}`,hovertemplate:"t<sub>lb</sub> %{x:.3g} yr: SFR %{y:.3g} M☉/yr<extra>"+l+"</extra>"});}
+for(const {m,k,s} of zmAll(F)){if(!s.sfh)continue;const b=s.sfh[1].map(v=>Math.max(v,1e-4)),l=`${MC[m][1]}, mode ${k+1}: z ≈ ${s.zmed.toFixed(2)}`;hi=Math.max(hi,...b);
+T.push({x:t,y:b,mode:"lines",line:{color:zcol(s.zmed),width:1.4},name:`${l}: log M* ${s.mstar.toFixed(2)}, log SFR10 ${s.sfr10.toFixed(2)}`,hovertemplate:"t<sub>lb</sub> %{x:.3g} yr: SFR %{y:.3g} M☉/yr<extra>"+l+" (median)</extra>"});}
 Plotly.react("psfh",T,{font:PF,margin:{l:56,r:10,t:8,b:42},height:300,legend:{x:0.99,xanchor:"right",y:0.99,bgcolor:"rgba(255,255,255,0.8)"},
 xaxis:{...AX,type:"log",range:[6,Math.log10(1.4e10)],title:{text:"lookback time [yr]"},exponentformat:"power"},
 yaxis:{...AX,type:"log",range:[Math.log10(Math.max(1e-4,hi*1e-5)),Math.log10(hi*30)],title:{text:"SFR [M☉ yr<sup>−1</sup>]"},exponentformat:"power"}},{responsive:true,displaylogo:false});}
@@ -167,7 +173,8 @@ async function viewer(id,hasCut){const box=$("viewer");box.innerHTML='<div class
 try{F=await loadFit(id);}catch(e){box.innerHTML='<div class="nofig">Could not load the fit data.</div>';return;}if(sel!==id)return;
 const ms=modes(F),ck=(k,l,c)=>`<label class="ck"><input type="checkbox" data-v="${k}"${VIEW[k]?" checked":""}>${c?`<span class="sw" style="background:${c}"></span>`:""}${l}</label>`;
 box.innerHTML=`<div class="ctl">${ms.map(m=>ck(m,MC[m][1]+" fit",MC[m][0])).join("")}${ck("data","data")}${ck("mphot","model photometry, χ")}${ck("filt","filters")}${F.eazy!==null?ck("eazy","EAZY z"):""}${F.zspec!==null?ck("zspec","z<sub>spec</sub>"):""}${ck("ylog","log f<sub>ν</sub>")}</div>
-${ms.some(m=>(F[m].zm||[]).length>1)?`<div class="ctl">redshift modes: ${ms.filter(m=>(F[m].zm||[]).length>1).map(m=>F[m].zm.map((s,k)=>{const l=`${MC[m][1]}, ${k+1}: z ≈ ${s.zmed.toFixed(2)} (${s.w<0.01?"<1":Math.round(100*s.w)}%)`;return s.spec?ck(`zm_${m}_${k}`,l,null):`<label class="ck muted" title="none of the 100 posterior draws with stored spectra falls in this mode">${l}, no stored spectrum</label>`;}).join("")).join("")} <span class="muted" title="Each mode: of the posterior draws inside the mode, the one with the lowest photometric χ². Dotted/dashed lines in the fit's colour; open circles = its model photometry.">best draw per mode ⓘ</span></div>`:""}
+${ms.some(m=>(F[m].zm||[]).length>1)?`<div class="ctl">redshift modes: ${ms.filter(m=>(F[m].zm||[]).length>1).map(m=>F[m].zm.map((s,k)=>{const key=`zm_${m}_${k}`,l=`${MC[m][1]}, ${k+1}: z ≈ ${s.zmed.toFixed(2)} (${s.w<0.01?"<1":Math.round(100*s.w)}%)${s.spec?"":", SFH only"}`;
+return `<label class="ck"${s.spec?"":' title="none of the 100 posterior draws with stored spectra falls in this mode: SFH and p(z) label only"'}><input type="checkbox" data-v="${key}"${VIEW[key]!==false?" checked":""}><span class="sw" style="background:${zcol(s.zmed)}"></span>${l}</label>`;}).join("")).join("")} <span class="muted" title="Each mode: of the posterior draws inside the mode, the one with the lowest photometric χ². Dotted/dashed lines in the fit's colour; open circles = its model photometry.">best draw per mode ⓘ</span></div>`:""}
 <div class="ctl">λ range: <button data-x="0.42,2.6">Roman bands</button><button data-x="0.3,5">0.3–5 µm</button><button data-x="0.1,6">0.1–6 µm</button><button data-x="rest">rest UV–NIR</button> <span class="muted">drag to zoom, double-click to reset</span></div>
 <div id="psed"></div><div class="row2">${hasCut?`<div class="cut"><img data-src="cut/${id}.png" alt="cutout"></div>`:""}<div id="ppz"></div></div><div id="psfh"></div><div id="ppar"></div>`;
 box.querySelectorAll("input[data-v]").forEach(i=>i.onchange=()=>{VIEW[i.dataset.v]=i.checked;plotAll(F);});
