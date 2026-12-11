@@ -79,7 +79,7 @@ const u8=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function derive(pw){const b=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
 return crypto.subtle.deriveKey({name:"PBKDF2",salt:u8(CFG.salt),iterations:CFG.iter,hash:"SHA-256"},b,{name:"AES-GCM",length:256},true,["decrypt"]);}
 const decBuf=async b=>new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},KEY,b.slice(12)));
-const VER="1796991415111";
+const VER="1796992182105";
 async function dec(p){const r=await fetch(p+".bin?v="+VER);if(!r.ok)throw new Error(p);return decBuf(new Uint8Array(await r.arrayBuffer()));}
 const MIME={png:"image/png",fits:"application/fits",csv:"text/csv"};
 const JS=async p=>JSON.parse(new TextDecoder().decode(await dec(p)));
@@ -138,15 +138,18 @@ shapes:[{type:"rect",xref:"paper",yref:"y2",x0:0,x1:1,y0:-1,y1:1,fillcolor:"rgba
 Plotly.react("psed",T,L,{responsive:true,displaylogo:false,modeBarButtonsToRemove:["select2d","lasso2d","autoScale2d"]});
 const el=$("psed");el.removeAllListeners&&el.removeAllListeners("plotly_relayout");
 el.on("plotly_relayout",e=>{if(e["xaxis.range[0]"]!==undefined){XR=[e["xaxis.range[0]"],e["xaxis.range[1]"]];if(e["yaxis.range[0]"]===undefined)Plotly.relayout("psed",{"yaxis.range":yr(F)});}});}
-function plotPZ(F){const ms=modes(F),zmax=Math.max(10,...ms.map(m=>q(F[m].z,0.995)+0.5)),nb=60,bw=zmax/nb,T=[],sh=[];let ym=0;
-for(const m of ms){if(!VIEW[m])continue;const h=new Array(nb).fill(0);F[m].z.forEach(z=>{const i=Math.min(nb-1,Math.floor(z/bw));h[i]++;});
-const y=h.map(c=>c/F[m].z.length/bw),x=h.map((c,i)=>i*bw);x.push(zmax);y.push(y[nb-1]);ym=Math.max(ym,...y);const [c,l]=MC[m],zq=F[m].zq;
-T.push({x,y,mode:"lines",line:{shape:"hv",color:c,width:1.5},fill:"tozeroy",fillcolor:c+"40",name:`${l}: ${zq[1].toFixed(2)} [${zq[0].toFixed(2)}, ${zq[2].toFixed(2)}]`,hovertemplate:"z %{x:.2f}: p %{y:.3f}<extra>"+l+"</extra>"});}
+function plotPZ(F){const ms=modes(F),zmax=Math.max(10,...ms.map(m=>q(F[m].z,0.995)+0.5)),NG=600,BWL=0.03,T=[],ann=[];let ym=0;
+const zg=Array.from({length:NG},(_,i)=>zmax*i/(NG-1));
+for(const m of ms){if(!VIEW[m])continue;const xs=F[m].z.map(z=>Math.log1p(z)),n=xs.length,c0=1/(n*BWL*Math.sqrt(2*Math.PI));
+const y=zg.map(z=>{const g=Math.log1p(z);let s=0;for(const x of xs){const u=(g-x)/BWL;if(u*u<50)s+=Math.exp(-0.5*u*u);}return s*c0/(1+z);});
+ym=Math.max(ym,...y);const [c,l]=MC[m],zq=F[m].zq;
+T.push({x:zg,y,mode:"lines",line:{color:c,width:1.5},fill:"tozeroy",fillcolor:c+"40",name:`${l}: ${zq[1].toFixed(2)} [${zq[0].toFixed(2)}, ${zq[2].toFixed(2)}]`,hovertemplate:"z %{x:.2f}: p %{y:.3f}<extra>"+l+"</extra>"});
+if((F[m].zm||[]).length>1)F[m].zm.forEach((s,k)=>{const i=Math.min(NG-1,Math.round(s.zmed/zmax*(NG-1)));ann.push({x:s.zmed,y:y[i],text:`${k+1}: ${Math.round(100*s.w)}%`,showarrow:true,arrowhead:0,ax:0,ay:-18,font:{size:11,color:c}});});}
 const vl=(z,dash,col,name)=>{T.push({x:[z,z],y:[0,ym*1.15],mode:"lines",line:{dash,color:col,width:1.5},name,hovertemplate:name+"<extra></extra>"});};
 if(VIEW.eazy&&F.eazy!==null)vl(F.eazy,"dash","#6b6e75",`EAZY z_a = ${F.eazy.toFixed(2)}`);
 if(VIEW.zspec&&F.zspec!==null)vl(F.zspec,"dot","#1d1d1f",`z_spec = ${F.zspec.toFixed(3)}`);
-Plotly.react("ppz",T,{font:PF,margin:{l:50,r:10,t:8,b:42},height:300,legend:{x:0.99,xanchor:"right",y:0.99,bgcolor:"rgba(255,255,255,0.8)"},
-xaxis:{...AX,range:[0,zmax],title:{text:"z"}},yaxis:{...AX,rangemode:"tozero",title:{text:"p(z)"}}},{responsive:true,displaylogo:false});}
+Plotly.react("ppz",T,{font:PF,margin:{l:56,r:10,t:8,b:42},height:300,annotations:ann,legend:{x:0.99,xanchor:"right",y:0.99,bgcolor:"rgba(255,255,255,0.8)"},
+xaxis:{...AX,range:[0,zmax],title:{text:"z"}},yaxis:{...AX,rangemode:"tozero",range:[0,ym*1.25],title:{text:"p(z)"}}},{responsive:true,displaylogo:false});}
 function plotSFH(F){const T=[],t=COMMON.t_yr;let hi=1e-3;
 for(const m of modes(F)){if(!VIEW[m])continue;const [c,l]=MC[m],[a,b,d]=F[m].sfh.map(s=>s.map(v=>Math.max(v,1e-4)));hi=Math.max(hi,...d);
 T.push({x:t,y:a,mode:"lines",line:{width:0},showlegend:false,hoverinfo:"skip"});
