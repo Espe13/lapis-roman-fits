@@ -79,7 +79,7 @@ const u8=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function derive(pw){const b=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
 return crypto.subtle.deriveKey({name:"PBKDF2",salt:u8(CFG.salt),iterations:CFG.iter,hash:"SHA-256"},b,{name:"AES-GCM",length:256},true,["decrypt"]);}
 const decBuf=async b=>new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},KEY,b.slice(12)));
-const VER="1797005979776";
+const VER="1797007810863";
 async function dec(p){const r=await fetch(p+".bin?v="+VER);if(!r.ok)throw new Error(p);return decBuf(new Uint8Array(await r.arrayBuffer()));}
 const MIME={png:"image/png",fits:"application/fits",csv:"text/csv"};
 const JS=async p=>JSON.parse(new TextDecoder().decode(await dec(p)));
@@ -151,7 +151,7 @@ T.push({x:zg,y,mode:"lines",line:{color:c,width:1.5},fill:"tozeroy",fillcolor:c+
 if((F[m].zm||[]).length>1)F[m].zm.forEach((s,k)=>{const i=Math.min(NG-1,Math.round(s.zmed/zmax*(NG-1)));ann.push({x:s.zmed,y:y[i],text:`${k+1}: ${s.w<0.01?"<1":Math.round(100*s.w)}%`,showarrow:true,arrowhead:0,arrowcolor:zcol(s.zmed),ax:0,ay:-18,font:{size:11,color:zcol(s.zmed)}});});}
 const vl=(z,dash,col,name)=>{T.push({x:[z,z],y:[0,ym*1.15],mode:"lines",line:{dash,color:col,width:1.5},name,hovertemplate:name+"<extra></extra>"});};
 if(VIEW.eazy&&F.eazy!==null)vl(F.eazy,"dash","#6b6e75",`EAZY z_a = ${F.eazy.toFixed(2)}`);
-if(VIEW.zspec&&F.zspec!==null)vl(F.zspec,"dot","#1d1d1f",`z_spec = ${F.zspec.toFixed(3)}`);
+if(VIEW.zspec&&F.zspec!==null)vl(F.zspec,"dot","#1d1d1f",`z_spec = ${F.zspec.toFixed(3)}${F.zspec_flag?` (${F.zspec_flag==="accepted"?F.zspec_src:"Euclid candidate"})`:""}`);
 Plotly.react("ppz",T,{font:PF,margin:{l:56,r:10,t:8,b:42},height:300,annotations:ann,legend:{x:0.99,xanchor:"right",y:0.99,bgcolor:"rgba(255,255,255,0.8)"},
 xaxis:{...AX,range:[0,zmax],title:{text:"z"}},yaxis:{...AX,rangemode:"tozero",range:[0,ym*1.25],title:{text:"p(z)"}}},{responsive:true,displaylogo:false});}
 function plotSFH(F){const T=[],t=COMMON.t_yr;let hi=1e-3;
@@ -172,7 +172,7 @@ function plotAll(F){plotSED(F);plotPZ(F);plotSFH(F);plotPar(F);}
 async function viewer(id,hasCut){const box=$("viewer");box.innerHTML='<div class="nofig">Loading fit…</div>';let F;
 try{F=await loadFit(id);}catch(e){box.innerHTML='<div class="nofig">Could not load the fit data.</div>';return;}if(sel!==id)return;
 const ms=modes(F),ck=(k,l,c)=>`<label class="ck"><input type="checkbox" data-v="${k}"${VIEW[k]?" checked":""}>${c?`<span class="sw" style="background:${c}"></span>`:""}${l}</label>`;
-box.innerHTML=`<div class="ctl">${ms.map(m=>ck(m,MC[m][1]+" fit",MC[m][0])).join("")}${ck("data","data")}${ck("mphot","model photometry, χ")}${ck("filt","filters")}${F.eazy!==null?ck("eazy","EAZY z"):""}${F.zspec!==null?ck("zspec","z<sub>spec</sub>"):""}${ck("ylog","log f<sub>ν</sub>")}</div>
+box.innerHTML=`<div class="ctl">${ms.map(m=>ck(m,MC[m][1]+" fit",MC[m][0])).join("")}${ck("data","data")}${ck("mphot","model photometry, χ")}${ck("filt","filters")}${F.eazy!==null?ck("eazy","EAZY z"):""}${F.zspec!==null?ck("zspec",`z<sub>spec</sub>${F.zspec_flag&&F.zspec_flag!=="accepted"?" (Euclid candidate)":""}`):""}${ck("ylog","log f<sub>ν</sub>")}</div>
 ${ms.some(m=>(F[m].zm||[]).length>1)?`<div class="ctl">redshift modes: ${ms.filter(m=>(F[m].zm||[]).length>1).map(m=>F[m].zm.map((s,k)=>{const key=`zm_${m}_${k}`,l=`${MC[m][1]}, ${k+1}: z ≈ ${s.zmed.toFixed(2)} (${s.w<0.01?"<1":Math.round(100*s.w)}%)${s.spec?"":", SFH only"}`;
 return `<label class="ck"${s.spec?"":' title="none of the 100 posterior draws with stored spectra falls in this mode: SFH and p(z) label only"'}><input type="checkbox" data-v="${key}"${VIEW[key]!==false?" checked":""}><span class="sw" style="background:${zcol(s.zmed)}"></span>${l}</label>`;}).join("")).join("")} <span class="muted" title="Each mode: of the posterior draws inside the mode, the one with the lowest photometric χ². Dotted/dashed lines in the fit's colour; open circles = its model photometry.">best draw per mode ⓘ</span></div>`:""}
 <div class="ctl">λ range: <button data-x="0.42,2.6">Roman bands</button><button data-x="0.3,5">0.3–5 µm</button><button data-x="0.1,6">0.1–6 µm</button><button data-x="rest">rest UV–NIR</button> <span class="muted">drag to zoom, double-click to reset</span></div>
