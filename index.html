@@ -33,7 +33,7 @@ details{margin-top:12px}summary{cursor:pointer;color:var(--grey)}.ov img{width:1
 .sticky{position:sticky;top:14px;max-height:calc(100vh - 28px);overflow:auto}
 .ctl{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:13px;margin:6px 0}.ctl .ck{display:flex;gap:5px;align-items:center;cursor:pointer}
 .ctl button{font:inherit;font-size:12px;padding:3px 8px;border:1px solid var(--line);background:#fff;border-radius:5px;cursor:pointer}.ctl button:hover{border-color:var(--grey)}
-.sw{display:inline-block;width:12px;height:3px;border-radius:2px}.row2{display:flex;gap:8px;align-items:center}.row2>div{flex:1;min-width:0}
+.sw{display:inline-block;width:12px;height:3px;border-radius:2px}#ppar{margin-top:10px;overflow-x:auto}table.par th{position:static;cursor:default}table.par td:first-child,table.par th:first-child{text-align:left}table.par small{color:var(--muted,#666)}.row2{display:flex;gap:8px;align-items:center}.row2>div{flex:1;min-width:0}
 .cut{flex:0 0 200px!important}.cut img{width:200px;height:200px;object-fit:cover;border:1px solid var(--line);border-radius:6px}
 </style><meta name="robots" content="noindex,nofollow">
 <style>body.locked header,body.locked main{display:none}#lock{min-height:100vh;display:flex;align-items:center;justify-content:center}
@@ -78,7 +78,7 @@ const u8=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function derive(pw){const b=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
 return crypto.subtle.deriveKey({name:"PBKDF2",salt:u8(CFG.salt),iterations:CFG.iter,hash:"SHA-256"},b,{name:"AES-GCM",length:256},true,["decrypt"]);}
 const decBuf=async b=>new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},KEY,b.slice(12)));
-const VER="1796944913062";
+const VER="1796990427420";
 async function dec(p){const r=await fetch(p+".bin?v="+VER);if(!r.ok)throw new Error(p);return decBuf(new Uint8Array(await r.arrayBuffer()));}
 const MIME={png:"image/png",fits:"application/fits",csv:"text/csv"};
 const JS=async p=>JSON.parse(new TextDecoder().decode(await dec(p)));
@@ -148,13 +148,17 @@ T.push({x:t,y:b,mode:"lines",line:{color:c,width:2},name:`${l}: log M* ${F[m].mq
 Plotly.react("psfh",T,{font:PF,margin:{l:56,r:10,t:8,b:42},height:300,legend:{x:0.99,xanchor:"right",y:0.99,bgcolor:"rgba(255,255,255,0.8)"},
 xaxis:{...AX,type:"log",range:[6,Math.log10(1.4e10)],title:{text:"lookback time [yr]"},exponentformat:"power"},
 yaxis:{...AX,type:"log",range:[Math.log10(Math.max(1e-4,hi*1e-5)),Math.log10(hi*30)],title:{text:"SFR [M☉ yr<sup>−1</sup>]"},exponentformat:"power"}},{responsive:true,displaylogo:false});}
-function plotAll(F){plotSED(F);plotPZ(F);plotSFH(F);}
+const PARL=[["zred","z"],["logmass","log M<sub>formed</sub>/M&#8857;"],["log_mstar","log M*/M&#8857;"],["log_sfr10","log SFR<sub>10</sub> [M&#8857;/yr]"],["log_sfr100","log SFR<sub>100</sub> [M&#8857;/yr]"],["MUV","M<sub>UV</sub>"],["A_V","A<sub>V</sub> (total, at 5500 &#8491;) [mag]"],["diffuse_tau_kc","&#964;<sub>V,diffuse</sub> (Kriek &amp; Conroy 2013)"],["diffuse_dust_index","&#948; (diffuse slope offset)"],["tau_bc_fraction","&#964;<sub>BC</sub> / &#964;<sub>V,diffuse</sub> (young stars, slope &#8722;1)"],["logzsol","log Z*/Z&#8857;"],["gas_logz","log Z<sub>gas</sub>/Z&#8857;"],["gas_logu","log U"],["p_z_gt_4","P(z &gt; 4)"],["p_z_gt_6","P(z &gt; 6)"],["logZ","ln Z (evidence)"]];
+function plotPar(F){const el=$("ppar");if(!el)return;const ms=modes(F).filter(m=>VIEW[m]&&F[m].par);if(!ms.length){el.innerHTML="";return;}
+const cell=v=>v===null||v===undefined?"&#8211;":Array.isArray(v)?`${v[1].toFixed(2)} <small>[${v[0].toFixed(2)}, ${v[2].toFixed(2)}]</small>`:(+v).toFixed(Math.abs(v)>=10?1:3);
+el.innerHTML=`<table class="par"><thead><tr><th>parameter: median [16, 84 %]</th>${ms.map(m=>`<th style="color:${MC[m][0]}">${MC[m][1]}</th>`).join("")}</tr></thead><tbody>${PARL.map(([k,l])=>`<tr><td>${l}</td>${ms.map(m=>`<td>${cell(F[m].par[k])}</td>`).join("")}</tr>`).join("")}</tbody></table>`;}
+function plotAll(F){plotSED(F);plotPZ(F);plotSFH(F);plotPar(F);}
 async function viewer(id,hasCut){const box=$("viewer");box.innerHTML='<div class="nofig">Loading fit…</div>';let F;
 try{F=await loadFit(id);}catch(e){box.innerHTML='<div class="nofig">Could not load the fit data.</div>';return;}if(sel!==id)return;
 const ms=modes(F),ck=(k,l,c)=>`<label class="ck"><input type="checkbox" data-v="${k}"${VIEW[k]?" checked":""}>${c?`<span class="sw" style="background:${c}"></span>`:""}${l}</label>`;
 box.innerHTML=`<div class="ctl">${ms.map(m=>ck(m,MC[m][1]+" fit",MC[m][0])).join("")}${ck("data","data")}${ck("mphot","model photometry, χ")}${ck("filt","filters")}${F.eazy!==null?ck("eazy","EAZY z"):""}${F.zspec!==null?ck("zspec","z<sub>spec</sub>"):""}${ck("ylog","log f<sub>ν</sub>")}</div>
 <div class="ctl">λ range: <button data-x="0.42,2.6">Roman bands</button><button data-x="0.3,5">0.3–5 µm</button><button data-x="0.1,6">0.1–6 µm</button><button data-x="rest">rest UV–NIR</button> <span class="muted">drag to zoom, double-click to reset</span></div>
-<div id="psed"></div><div class="row2">${hasCut?`<div class="cut"><img data-src="cut/${id}.png" alt="cutout"></div>`:""}<div id="ppz"></div></div><div id="psfh"></div>`;
+<div id="psed"></div><div class="row2">${hasCut?`<div class="cut"><img data-src="cut/${id}.png" alt="cutout"></div>`:""}<div id="ppz"></div></div><div id="psfh"></div><div id="ppar"></div>`;
 box.querySelectorAll("input[data-v]").forEach(i=>i.onchange=()=>{VIEW[i.dataset.v]=i.checked;plotAll(F);});
 box.querySelectorAll("button[data-x]").forEach(b=>b.onclick=()=>{let r;if(b.dataset.x==="rest"){const z=F.uniform.zbest;r=[0.09*(1+z),2.5*(1+z)];}else r=b.dataset.x.split(",").map(Number);
 XR=r.map(Math.log10);Plotly.relayout("psed",{"xaxis.range":XR,"yaxis.range":yr(F)});});
