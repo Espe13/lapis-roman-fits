@@ -67,6 +67,7 @@ details{margin-top:12px}summary{cursor:pointer;color:var(--grey)}.ov img{width:1
 <div class="tw"><table><thead><tr id="hd"></tr></thead><tbody id="tb"></tbody></table></div>
 <div class="pager"><button id="prev">&lsaquo; prev</button><span id="pg"></span><button id="next">next &rsaquo;</button></div>
 <details class="ov" id="ov"><summary>Overview: star-forming main sequence of all fits</summary><img data-src="overview/sfms_sfr100.png" alt="SFMS, SFR over 100 Myr"><img data-src="overview/sfms_sfr10.png" alt="SFMS, SFR over 10 Myr"></details>
+<details class="ov" id="gr"><summary>Grism test field: joint grism + photometry fits (5 sources)</summary><div class="cap">Roman grism test data (programme 1061, detector WFI01, two exposures g7 and g8), extracted with B. Robertson&#39;s roman-grism-analysis pipeline; this field lies about 8&prime; south of the LAPIS tile, so the IDs are those of the grism catalogue, not of the table above. Photometry: PSF-matched 0.5&Prime; apertures on the v120 A3128 mosaics. The grism is not flux calibrated: each exposure has a free grey scaling and a second-order Legendre shape. Lines from the CLOUDY grid, free redshift U(0.01, 22). <br>Per source: (a) photometry (black), best-fit spectra and model photometry (open squares) of the photometry-only fit (coral) and the joint fit (blue), with &chi; = (data &minus; model)/&sigma; below; (b) p(z) of both fits, each scaled to peak 1; (c, d) grism exposures g7 and g8 in 2-pixel bins (grey), the joint best fit (blue) and the photometry-only best fit seen through the grism with the joint fit&#39;s calibration (coral), with &chi; per bin below. "Excluded": a photometry-only posterior draw predicting lines at S/N &ge; 5 of which the data show &lt; 30%. Where present, the second figure gives refits in redshift windows around the p(z) modes, with lines from CLOUDY (coral) or marginalised (blue).</div><h4>Which redshifts the grism tests</h4><img data-src="grism/grism_zcoverage.png" alt="grism z coverage"><h4>Synthetic source through the pipeline (truth z = 1.55)</h4><img data-src="grism/synth_joint.png" alt="synthetic test"><h4>grism ID 179: z<sub>phot</sub> 1.81 [1.42, 1.98] &rarr; z<sub>joint</sub> 1.865 [1.864, 1.865]; photometry-only draws excluded by the grism: 89% &middot; low-z lines missing</h4><img data-src="grism/real_179.png" alt="grism fit 179"><h4>grism ID 419: z<sub>phot</sub> 0.74 [0.34, 1.45] &rarr; z<sub>joint</sub> 0.778 [0.369, 1.367]; photometry-only draws excluded by the grism: 0%</h4><img data-src="grism/real_419.png" alt="grism fit 419"><img data-src="grism/windows_419.png" alt="window refits 419"><h4>grism ID 2067: z<sub>phot</sub> 1.84 [1.47, 1.97] &rarr; z<sub>joint</sub> 1.962 [1.962, 1.962]; photometry-only draws excluded by the grism: 99% &middot; low-z lines missing</h4><img data-src="grism/real_2067.png" alt="grism fit 2067"><h4>grism ID 3264: z<sub>phot</sub> 0.46 [0.24, 1.20] &rarr; z<sub>joint</sub> 0.592 [0.592, 0.593]; photometry-only draws excluded by the grism: 3%</h4><img data-src="grism/real_3264.png" alt="grism fit 3264"><h4>grism ID 4908: z<sub>phot</sub> 3.20 [0.33, 3.77] &rarr; z<sub>joint</sub> 0.409 [0.295, 2.108]; photometry-only draws excluded by the grism: 0%</h4><img data-src="grism/real_4908.png" alt="grism fit 4908"></details>
 <details><summary>Model and sampler</summary><div id="prov" class="cap"></div></details>
 </section>
 <section class="panel"><div class="sticky" id="detail"><div class="nofig">Select a source in the table.</div></div></section>
@@ -78,7 +79,7 @@ const u8=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function derive(pw){const b=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
 return crypto.subtle.deriveKey({name:"PBKDF2",salt:u8(CFG.salt),iterations:CFG.iter,hash:"SHA-256"},b,{name:"AES-GCM",length:256},true,["decrypt"]);}
 const decBuf=async b=>new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},KEY,b.slice(12)));
-const VER="1796990427420";
+const VER="1796991415111";
 async function dec(p){const r=await fetch(p+".bin?v="+VER);if(!r.ok)throw new Error(p);return decBuf(new Uint8Array(await r.arrayBuffer()));}
 const MIME={png:"image/png",fits:"application/fits",csv:"text/csv"};
 const JS=async p=>JSON.parse(new TextDecoder().decode(await dec(p)));
@@ -101,12 +102,15 @@ const PF={family:'-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-s
 const AX={showline:true,mirror:true,linecolor:"#1d1d1f",ticks:"inside",zeroline:false,gridcolor:"#f0f0f2"};
 const q=(a,p)=>{const s=a.filter(Number.isFinite).sort((x,y)=>x-y);return s.length?s[Math.min(s.length-1,Math.floor(p*s.length))]:NaN;};
 async function loadFit(id){if(!COMMON)COMMON=await JS("fit/common.json");if(!FITC[id]){const F=await JS(`fit/${id}.json`);
-for(const m of ["uniform","lowz","circ_uniform","circ_lowz"])if(F[m]){F[m].x=COMMON.wave_rest.map(w=>w*(1+F[m].zbest)/1e4);F[m].y=unf16(F[m].spec);}FITC[id]=F;}return FITC[id];}
+for(const m of ["uniform","lowz","circ_uniform","circ_lowz"])if(F[m]){F[m].x=COMMON.wave_rest.map(w=>w*(1+F[m].zbest)/1e4);F[m].y=unf16(F[m].spec);(F[m].zm||[]).forEach(s=>{s.x=COMMON.wave_rest.map(w=>w*(1+s.z)/1e4);s.y=unf16(s.spec);});}FITC[id]=F;}return FITC[id];}
 const modes=F=>["uniform","lowz","circ_uniform","circ_lowz"].filter(m=>F[m]);
 const obsOf=(F,m)=>m.startsWith("circ_")?F.obs_circ:F.obs;
+const ZDASH=["dot","dash","dashdot","longdash"];
+const zmOn=F=>modes(F).flatMap(m=>(F[m].zm||[]).map((s,k)=>({m,k,s})).filter(o=>VIEW[`zm_${o.m}_${o.k}`]));
 function yr(F){const lo=Math.pow(10,XR[0]),hi=Math.pow(10,XR[1]);let v=[],sp=[];const o=F.obs;
 if(VIEW.data)for(const oo of [o,F.obs_circ&&(VIEW.circ_uniform||VIEW.circ_lowz)?F.obs_circ:null])if(oo)oo.f.forEach((f,i)=>{const p=COMMON.filters[oo.bands[i]].piv;if(p>=lo&&p<=hi&&f!==null){v.push(f+oo.e[i]);}});
 for(const m of modes(F))if(VIEW[m]){F[m].x.forEach((x,i)=>{if(x>=lo&&x<=hi)sp.push(F[m].y[i]);});if(VIEW.mphot)F[m].phot.forEach((p,i)=>{const w=COMMON.filters[o.bands[i]].piv;if(w>=lo&&w<=hi)v.push(p);});}
+for(const {s} of zmOn(F)){s.x.forEach((x,i)=>{if(x>=lo&&x<=hi)sp.push(s.y[i]);});if(VIEW.mphot)s.phot.forEach((p,i)=>{const w=COMMON.filters[o.bands[i]].piv;if(w>=lo&&w<=hi)v.push(p);});}
 const top=Math.max(...v.filter(Number.isFinite),q(sp,0.98)||0,1e-3)*1.3;
 if(VIEW.ylog){const b=Math.max(top*1e-4,(q(sp.filter(x=>x>0),0.03)||top*1e-3)*0.5);return [Math.log10(b),Math.log10(top*1.5)];}
 const lows=VIEW.data?o.f.map((f,i)=>f-o.e[i]).filter(Number.isFinite):[];return [Math.min(-0.12*top,1.2*Math.min(0,...lows)),top];}
@@ -119,6 +123,9 @@ if(VIEW.mphot){T.push({x:pv,y:d.phot,mode:"markers",marker:{symbol:"square-open"
  error_y:{type:"data",symmetric:false,array:d.p84.map((v,i)=>v-d.phot[i]),arrayminus:d.phot.map((v,i)=>v-d.p16[i]),color:c,thickness:1,width:0},
  customdata:oo.bands,hovertemplate:"%{customdata}: %{y:.4g} nJy<extra>"+l+" (best; bar = 16–84% of posterior)</extra>"});
  T.push({x:pv.map(p=>p*Math.pow(10,0.006*(k-(ms.length-1)/2))),y:d.chi,yaxis:"y2",mode:"markers",marker:{symbol:"square-open",size:8,color:c,line:{width:2}},showlegend:false,customdata:o.bands,hovertemplate:"%{customdata}: χ = %{y:.2f}<extra>"+l+"</extra>"});}});
+for(const {m,k,s} of zmOn(F)){const [c,l]=MC[m],lab=`${l}, mode ${k+1}: z = ${s.z.toFixed(2)} (${Math.round(100*s.w)}%)`,oo=obsOf(F,m),pv=oo.bands.map(b=>COMMON.filters[b].piv);
+T.push({x:s.x,y:s.y,mode:"lines",line:{color:c,width:1.2,dash:ZDASH[k%4]},name:lab,hovertemplate:"λ %{x:.3f} µm<br>f<sub>ν</sub> %{y:.4g} nJy<extra>"+lab+"</extra>"});
+if(VIEW.mphot)T.push({x:pv,y:s.phot,mode:"markers",marker:{symbol:"circle-open",size:9,color:c,line:{width:1.6}},showlegend:false,customdata:oo.bands,hovertemplate:"%{customdata}: %{y:.4g} nJy, χ² = "+s.chi2.toFixed(1)+"<extra>"+lab+"</extra>"});}
 if(VIEW.data&&F.obs_circ&&(VIEW.circ_uniform||VIEW.circ_lowz)){const oc=F.obs_circ;T.push({x:oc.bands.map(b=>COMMON.filters[b].piv*1.012),y:oc.f,mode:"markers",marker:{symbol:"diamond-open",color:"#1d1d1f",size:9,line:{width:1.6}},name:"data, circular aperture",error_y:{type:"data",array:oc.e,color:"#6b6e75",thickness:1.2,width:0},customdata:oc.bands,hovertemplate:"%{customdata}: %{y:.4g} nJy<extra>circular aperture (Kron-equivalent)</extra>"});}
 if(VIEW.data)T.push({x:piv,y:o.f,mode:"markers",marker:{color:"#1d1d1f",size:8},name:F.obs_circ?"data, Kron":"data",error_y:{type:"data",array:o.e,color:"#1d1d1f",thickness:1.2,width:0},error_x:{type:"data",array:hw,color:"#1d1d1f",thickness:1.2,width:0},customdata:o.bands,hovertemplate:"%{customdata}: %{y:.4g} ± %{error_y.array:.3g} nJy<extra>data</extra>"});
 const cm=Math.max(2,...ms.flatMap(m=>F[m].chi.map(Math.abs)))*1.2;
@@ -157,6 +164,7 @@ async function viewer(id,hasCut){const box=$("viewer");box.innerHTML='<div class
 try{F=await loadFit(id);}catch(e){box.innerHTML='<div class="nofig">Could not load the fit data.</div>';return;}if(sel!==id)return;
 const ms=modes(F),ck=(k,l,c)=>`<label class="ck"><input type="checkbox" data-v="${k}"${VIEW[k]?" checked":""}>${c?`<span class="sw" style="background:${c}"></span>`:""}${l}</label>`;
 box.innerHTML=`<div class="ctl">${ms.map(m=>ck(m,MC[m][1]+" fit",MC[m][0])).join("")}${ck("data","data")}${ck("mphot","model photometry, χ")}${ck("filt","filters")}${F.eazy!==null?ck("eazy","EAZY z"):""}${F.zspec!==null?ck("zspec","z<sub>spec</sub>"):""}${ck("ylog","log f<sub>ν</sub>")}</div>
+${ms.some(m=>(F[m].zm||[]).length>1)?`<div class="ctl">redshift modes: ${ms.filter(m=>(F[m].zm||[]).length>1).map(m=>F[m].zm.map((s,k)=>ck(`zm_${m}_${k}`,`${MC[m][1]}: z ≈ ${s.zmed.toFixed(2)} (${Math.round(100*s.w)}%)`,null)).join("")).join("")} <span class="muted" title="Each mode: of the posterior draws inside the mode, the one with the lowest photometric χ². Dotted/dashed lines in the fit's colour; open circles = its model photometry.">best draw per mode ⓘ</span></div>`:""}
 <div class="ctl">λ range: <button data-x="0.42,2.6">Roman bands</button><button data-x="0.3,5">0.3–5 µm</button><button data-x="0.1,6">0.1–6 µm</button><button data-x="rest">rest UV–NIR</button> <span class="muted">drag to zoom, double-click to reset</span></div>
 <div id="psed"></div><div class="row2">${hasCut?`<div class="cut"><img data-src="cut/${id}.png" alt="cutout"></div>`:""}<div id="ppz"></div></div><div id="psfh"></div><div id="ppar"></div>`;
 box.querySelectorAll("input[data-v]").forEach(i=>i.onchange=()=>{VIEW[i.dataset.v]=i.checked;plotAll(F);});
@@ -166,7 +174,7 @@ loadImgs(box);plotAll(F);}
 
 const loadImgs=el=>el.querySelectorAll("img[data-src]").forEach(async im=>{const p=im.dataset.src;im.removeAttribute("data-src");try{im.src=await IMG(p);}catch(e){im.alt="could not load "+p;}});
 document.querySelectorAll("[data-dl]").forEach(a=>a.onclick=e=>{e.preventDefault();DL(a.dataset.dl);});
-$("ov").addEventListener("toggle",()=>loadImgs($("ov")));
+$("ov").addEventListener("toggle",()=>loadImgs($("ov")));if($("gr"))$("gr").addEventListener("toggle",()=>loadImgs($("gr")));
 const I={id:0,ra:1,dec:2,st:3,z16:4,z50:5,z84:6,zb:7,p6:8,lz50:9,lzb:10,dchi:11,dlnz:12,m:13,sfr:14,muv:15,ez:16,sn:17,flag:18,fig:19,c2f:20,c2l:21,lnzf:22,lnzl:23,mq:24,sq:25,lm:26,ls:27,av:28,zs:29,zsrc:30,zflag:31,cz:32,cz16:33,cz84:34,cp6:35};
 const R=D.rows.map(r=>{const sn=r[I.sn].filter(x=>x!==null);r.snmax=sn.length?Math.max(...sn):null;r.n3=sn.filter(x=>x>3).length;return r;});
 const C=[["ID",r=>r[I.id],0],["z free",r=>r[I.z50],2,r=>r[I.z50]===null?"":`${r[I.z50].toFixed(2)} <span class=muted>[${r[I.z16].toFixed(1)}, ${r[I.z84].toFixed(1)}]</span>`],
