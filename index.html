@@ -43,9 +43,9 @@ details{margin-top:12px}summary{cursor:pointer;color:var(--grey)}.ov img{width:1
 <div id="lock"><form id="lf"><h2>LAPIS Roman: CERIDWEN fits</h2><p>This page is password protected.</p>
 <input id="pw" type="password" autocomplete="current-password" placeholder="Password" autofocus><button type="submit">Open</button><p id="lmsg"></p></form></div>
 <header>
-<h1>LAPIS Roman WFI tile: CERIDWEN SED fits</h1>
+<h1>LAPIS Roman v021 mosaic catalogue (z &gt; 7 preselection): CERIDWEN SED fits</h1>
 <p id="sub"></p>
-<p>Spectroscopic redshifts (mostly Euclid DR1 grism candidates, matched within 0.3&Prime;) are shown where available. Each source is fitted twice where noted: with the redshift free and with it forced below 4. Values are posterior medians with 16&ndash;84 per cent ranges. Click a row to see its fit.</p>
+<p>The v021 LAPIS Roman mosaic catalogue (whole A3128 mosaic) preselected with EAZY z<sub>a</sub> &ge; 7 (Kron photometry), refitted with CERIDWEN with the redshift free, U(0.01, 22), Roman F062&ndash;F213 Kron photometry (PSF-matched), same model as the tile fits. The flag column lists artefact indicators computed from the catalogue (no images were inspected): GAIA_STAR (a Gaia DR3 source), NEAR_STAR (inside a magnitude-scaled radius of a Gaia star), SUBPSF (FWHM &lt; 0.09&Prime;: hot pixel or cosmic ray), LARGE (FWHM &gt; 0.6&Prime;), ONEBAND (S/N &gt; 3 in one Roman band only and inconsistent with a Lyman break given the band depths), NEG_PHOT (Kron S/N &lt; &minus;5 in some band), F062_DET (S/N &gt; 3 in F062 or Euclid VIS, below the Lyman break at z &gt; 7), SHALLOW (F158 exposure &lt; 0.3&times; median). All QUALITY columns are in the downloadable catalogue. Spectroscopic redshifts (ground-based where available, otherwise Euclid DR1 grism candidates) are shown where available. Each source is fitted twice where noted: with the redshift free and with it forced below 4. Values are posterior medians with 16&ndash;84 per cent ranges. Click a row to see its fit.</p>
 <div class="dl"><a href="#" data-dl="lapis_roman_ceridwen_v1.fits">Download catalogue (FITS)</a><a href="#" data-dl="lapis_roman_ceridwen_v1.csv">Download catalogue (CSV)</a></div>
 </header>
 <main>
@@ -59,6 +59,7 @@ details{margin-top:12px}summary{cursor:pointer;color:var(--grey)}.ov img{width:1
 <label>bands S/N&gt;3 &ge;<input id="n3min" type="number" step="1" min="0" max="5"></label>
 <label class="ck"><input id="haslow" type="checkbox"> has z&lt;4 fit</label>
 <label class="ck"><input id="flagged" type="checkbox"> flagged</label>
+<label class="ck"><input id="noflag" type="checkbox"> not flagged</label>
 <label class="ck"><input id="haszs" type="checkbox"> has z<sub>spec</sub></label>
 <label class="ck"><input id="hidefail" type="checkbox" checked> hide unfitted</label>
 </div>
@@ -79,7 +80,7 @@ const u8=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function derive(pw){const b=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
 return crypto.subtle.deriveKey({name:"PBKDF2",salt:u8(CFG.salt),iterations:CFG.iter,hash:"SHA-256"},b,{name:"AES-GCM",length:256},true,["decrypt"]);}
 const decBuf=async b=>new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},KEY,b.slice(12)));
-const VER="1797007810863";
+const VER="1798038219272";
 async function dec(p){const r=await fetch(p+".bin?v="+VER);if(!r.ok)throw new Error(p);return decBuf(new Uint8Array(await r.arrayBuffer()));}
 const MIME={png:"image/png",fits:"application/fits",csv:"text/csv"};
 const JS=async p=>JSON.parse(new TextDecoder().decode(await dec(p)));
@@ -198,7 +199,7 @@ document.querySelectorAll("#hd th").forEach(th=>th.onclick=()=>{const k=+th.data
 const num=id=>{const v=$(id).value;return v===""?null:+v;};
 function filt(){const id=$("fid").value.trim(),zmin=num("zmin"),zmax=num("zmax"),pmin=num("pmin"),snm=num("snmin"),n3=num("n3min");
 return R.filter(r=>(!id||String(r[I.id]).startsWith(id))&&(!$("hidefail").checked||r[I.st]==="OK")&&(zmin===null||(r[I.z50]!==null&&r[I.z50]>=zmin))&&(zmax===null||(r[I.z50]!==null&&r[I.z50]<=zmax))
-&&(pmin===null||(r[I.p6]!==null&&r[I.p6]>=pmin))&&(snm===null||(r.snmax!==null&&r.snmax>=snm))&&(n3===null||r.n3>=n3)&&(!$("haslow").checked||r[I.lz50]!==null)&&(!$("flagged").checked||r[I.flag])&&(!$("haszs").checked||r[I.zs]!==null));}
+&&(pmin===null||(r[I.p6]!==null&&r[I.p6]>=pmin))&&(snm===null||(r.snmax!==null&&r.snmax>=snm))&&(n3===null||r.n3>=n3)&&(!$("haslow").checked||r[I.lz50]!==null)&&(!$("flagged").checked||r[I.flag])&&(!$("noflag").checked||!r[I.flag])&&(!$("haszs").checked||r[I.zs]!==null));}
 function draw(){const f=filt(),g=C[sortk][1];f.sort((a,b)=>{const x=g(a),y=g(b);if(x===null||x==="")return 1;if(y===null||y==="")return -1;return (x>y?1:x<y?-1:0)*sortd;});
 const np=Math.max(1,Math.ceil(f.length/PS));page=Math.min(page,np-1);
 $("count").textContent=`${f.length} of ${R.length} sources`;$("pg").textContent=`page ${page+1} / ${np}`;
@@ -220,7 +221,7 @@ ${r[I.st]==="OK"?'<div id="viewer"></div>':'<div class="nofig">Not fitted: no va
 <div class="cap">Top: observed fluxes (black, 1&sigma; with the 5 per cent floor; horizontal bars span the filter widths; grey curves are the filter transmissions) with the maximum-likelihood spectrum of each fit and its model photometry (open squares; vertical bars give the 16&ndash;84 per cent range of the posterior model photometry), and below it &chi; = (data &minus; model)/&sigma; per band. Middle: Roman colour cutout where available, and the redshift posteriors with the EAZY z<sub>a</sub> dashed and z<sub>spec</sub> dotted. Bottom: star-formation history, median and 16&ndash;84 per cent range. Crimson: redshift free (uniform 0.01&ndash;22). Blue: redshift forced below 4. For sources in the halo of a bright neighbour, coral (free z) and dark red (z &lt; 4) show refits to circular-aperture photometry (CIRC_BSUB_CONV, CIRC1, scaled to Kron-equivalent flux per band; open diamonds), because the Kron background subtraction made their fluxes negative. Tick the boxes to show or hide each fit and element; hover for values.${r[I.fig]?` <a href="#" id="pngdl">Static figure (PNG)</a>`:""}</div>`;
 if(r[I.st]==="OK")viewer(id,D.cut.includes(id));const pd=$("pngdl");if(pd)pd.onclick=async e=>{e.preventDefault();window.open(await IMG(`figs/${id}.png`));};}
 document.querySelectorAll(".filters input").forEach(e=>e.oninput=()=>{page=0;draw();});
-document.querySelectorAll(".presets button").forEach(b=>b.onclick=()=>{["fid","zmin","zmax","pmin","snmin","n3min"].forEach(i=>$(i).value="");$("haslow").checked=false;$("flagged").checked=false;$("haszs").checked=false;
+document.querySelectorAll(".presets button").forEach(b=>b.onclick=()=>{["fid","zmin","zmax","pmin","snmin","n3min"].forEach(i=>$(i).value="");$("haslow").checked=false;$("flagged").checked=false;$("noflag").checked=false;$("haszs").checked=false;
 const p=b.dataset.p;if(p==="hz"||p==="hzdet"){$("pmin").value=0.5;sortk=1;sortd=-1;}if(p==="hzdet")$("n3min").value=2;if(p==="flag")$("flagged").checked=true;if(p==="zs")$("haszs").checked=true;page=0;draw();});
 $("prev").onclick=()=>{page=Math.max(0,page-1);draw();};$("next").onclick=()=>{page++;draw();};
 draw();
