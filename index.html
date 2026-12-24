@@ -80,7 +80,7 @@ const u8=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function derive(pw){const b=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
 return crypto.subtle.deriveKey({name:"PBKDF2",salt:u8(CFG.salt),iterations:CFG.iter,hash:"SHA-256"},b,{name:"AES-GCM",length:256},true,["decrypt"]);}
 const decBuf=async b=>new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},KEY,b.slice(12)));
-const VER="1798038219272";
+const VER="1798104556473";
 async function dec(p){const r=await fetch(p+".bin?v="+VER);if(!r.ok)throw new Error(p);return decBuf(new Uint8Array(await r.arrayBuffer()));}
 const MIME={png:"image/png",fits:"application/fits",csv:"text/csv"};
 const JS=async p=>JSON.parse(new TextDecoder().decode(await dec(p)));
@@ -177,7 +177,7 @@ box.innerHTML=`<div class="ctl">${ms.map(m=>ck(m,MC[m][1]+" fit",MC[m][0])).join
 ${ms.some(m=>(F[m].zm||[]).length>1)?`<div class="ctl">redshift modes: ${ms.filter(m=>(F[m].zm||[]).length>1).map(m=>F[m].zm.map((s,k)=>{const key=`zm_${m}_${k}`,l=`${MC[m][1]}, ${k+1}: z ≈ ${s.zmed.toFixed(2)} (${s.w<0.01?"<1":Math.round(100*s.w)}%)${s.spec?"":", SFH only"}`;
 return `<label class="ck"${s.spec?"":' title="none of the 100 posterior draws with stored spectra falls in this mode: SFH and p(z) label only"'}><input type="checkbox" data-v="${key}"${VIEW[key]!==false?" checked":""}><span class="sw" style="background:${zcol(s.zmed)}"></span>${l}</label>`;}).join("")).join("")} <span class="muted" title="Each mode: of the posterior draws inside the mode, the one with the lowest photometric χ². Dotted/dashed lines in the fit's colour; open circles = its model photometry.">best draw per mode ⓘ</span></div>`:""}
 <div class="ctl">λ range: <button data-x="0.42,2.6">Roman bands</button><button data-x="0.3,5">0.3–5 µm</button><button data-x="0.1,6">0.1–6 µm</button><button data-x="rest">rest UV–NIR</button> <span class="muted">drag to zoom, double-click to reset</span></div>
-<div id="psed"></div><div class="row2">${hasCut?`<div class="cut"><img data-src="cut/${id}.png" alt="cutout"></div>`:""}<div id="ppz"></div></div><div id="psfh"></div><div id="ppar"></div>`;
+<div id="psed"></div><div class="row2">${hasCut?`<div class="cut"><img data-src="cut/${id}.png" alt="cutout" title="F213/F158/F106, 6 arcsec"><img data-src="cut/${id}_bands.png" alt="bands" title="F062 F106 F146 F158 F213, 4 arcsec each" style="width:100%;height:auto;image-rendering:pixelated;margin-top:4px" onerror="this.remove()"></div>`:""}<div id="ppz"></div></div><div id="psfh"></div><div id="ppar"></div>`;
 box.querySelectorAll("input[data-v]").forEach(i=>i.onchange=()=>{VIEW[i.dataset.v]=i.checked;plotAll(F);});
 box.querySelectorAll("button[data-x]").forEach(b=>b.onclick=()=>{let r;if(b.dataset.x==="rest"){const z=F.uniform.zbest;r=[0.09*(1+z),2.5*(1+z)];}else r=b.dataset.x.split(",").map(Number);
 XR=r.map(Math.log10);Plotly.relayout("psed",{"xaxis.range":XR,"yaxis.range":yr(F)});});
