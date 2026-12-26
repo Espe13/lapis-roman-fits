@@ -81,7 +81,7 @@ const u8=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function derive(pw){const b=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
 return crypto.subtle.deriveKey({name:"PBKDF2",salt:u8(CFG.salt),iterations:CFG.iter,hash:"SHA-256"},b,{name:"AES-GCM",length:256},true,["decrypt"]);}
 const decBuf=async b=>new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},KEY,b.slice(12)));
-const VER="1798243927303";
+const VER="1798279371815";
 async function dec(p){const r=await fetch(p+".bin?v="+VER);if(!r.ok)throw new Error(p);return decBuf(new Uint8Array(await r.arrayBuffer()));}
 const MIME={png:"image/png",fits:"application/fits",csv:"text/csv"};
 const JS=async p=>JSON.parse(new TextDecoder().decode(await dec(p)));
@@ -110,7 +110,8 @@ const obsOf=(F,m)=>m.startsWith("circ_")?F.obs_circ:F.obs;
 const ZDASH=["dot","dash","dashdot","longdash"];
 const ZST=[[163,172,216],[244,163,192],[255,127,80],[220,20,60],[122,11,33]];
 const zcol=z=>{const u=Math.min(1,Math.max(0,Math.log1p(Math.max(0,z))/Math.log1p(15)))*(ZST.length-1),i=Math.min(ZST.length-2,Math.floor(u)),f=u-i;return "rgb("+ZST[i].map((v,j)=>Math.round(v+(ZST[i+1][j]-v)*f)).join(",")+")";};
-const zmAll=F=>modes(F).filter(m=>(F[m].zm||[]).length>1).flatMap(m=>F[m].zm.map((s,k)=>({m,k,s})).filter(o=>VIEW[`zm_${o.m}_${o.k}`]!==false));
+const zmPick=o=>{const v=VIEW.zmsel||"none";return v==="all"?true:v==="w10"?o.s.w>=0.1:v===`${o.m}_${o.k}`;};
+const zmAll=F=>modes(F).filter(m=>(F[m].zm||[]).length>1).flatMap(m=>F[m].zm.map((s,k)=>({m,k,s})).filter(zmPick));
 const zmOn=F=>zmAll(F).filter(o=>o.s.spec);
 function yr(F){const lo=Math.pow(10,XR[0]),hi=Math.pow(10,XR[1]);let v=[],sp=[];const o=F.obs;
 if(VIEW.data)for(const oo of [o,F.obs_circ&&(VIEW.circ_uniform||VIEW.circ_lowz)?F.obs_circ:null])if(oo)oo.f.forEach((f,i)=>{const p=COMMON.filters[oo.bands[i]].piv;if(p>=lo&&p<=hi&&f!==null){v.push(f+oo.e[i]);}});
@@ -176,11 +177,10 @@ async function viewer(id,hasCut){const box=$("viewer");box.innerHTML='<div class
 try{F=await loadFit(id);}catch(e){box.innerHTML='<div class="nofig">Could not load the fit data.</div>';return;}if(sel!==id)return;
 const ms=modes(F),ck=(k,l,c)=>`<label class="ck"><input type="checkbox" data-v="${k}"${VIEW[k]?" checked":""}>${c?`<span class="sw" style="background:${c}"></span>`:""}${l}</label>`;
 box.innerHTML=`<div class="ctl">${ms.map(m=>ck(m,MC[m][1]+" fit",MC[m][0])).join("")}${ck("data","data")}${ck("mphot","model photometry, χ")}${ck("filt","filters")}${F.eazy!==null?ck("eazy","EAZY z"):""}${F.zspec!==null?ck("zspec",`z<sub>spec</sub>${F.zspec_flag&&F.zspec_flag!=="accepted"?" (Euclid candidate)":""}`):""}${ck("ylog","log f<sub>ν</sub>")}</div>
-${ms.some(m=>(F[m].zm||[]).length>1)?`<div class="ctl">redshift modes: ${ms.filter(m=>(F[m].zm||[]).length>1).map(m=>F[m].zm.map((s,k)=>{const key=`zm_${m}_${k}`,l=`${MC[m][1]}, ${k+1}: z ≈ ${s.zmed.toFixed(2)} (${s.w<0.01?"<1":Math.round(100*s.w)}%)${s.spec?"":", SFH only"}`;
-return `<label class="ck"${s.spec?"":' title="none of the 100 posterior draws with stored spectra falls in this mode: SFH and p(z) label only"'}><input type="checkbox" data-v="${key}"${VIEW[key]!==false?" checked":""}><span class="sw" style="background:${zcol(s.zmed)}"></span>${l}</label>`;}).join("")).join("")} <span class="muted" title="Each mode: of the posterior draws inside the mode, the one with the lowest photometric χ². Dotted/dashed lines in the fit's colour; open circles = its model photometry.">best draw per mode ⓘ</span></div>`:""}
+${ms.some(m=>(F[m].zm||[]).length>1)?`<div class="ctl">redshift modes: <select id="zmsel"><option value="none"${(VIEW.zmsel||"none")==="none"?" selected":""}>none</option><option value="w10"${VIEW.zmsel==="w10"?" selected":""}>modes with ≥ 10%</option><option value="all"${VIEW.zmsel==="all"?" selected":""}>all modes</option>${ms.filter(m=>(F[m].zm||[]).length>1).map(m=>F[m].zm.map((s,k)=>{const key=`${m}_${k}`;return `<option value="${key}"${VIEW.zmsel===key?" selected":""}>${MC[m][1]}, ${k+1}: z ≈ ${s.zmed.toFixed(2)} (${s.w<0.01?"<1":Math.round(100*s.w)}%)${s.spec?"":", SFH only"}</option>`;}).join("")).join("")}</select> <span class="muted" title="Each mode: of the posterior draws inside the mode, the one with the lowest photometric χ². Dotted/dashed lines in the fit's colour; open circles = its model photometry.">best draw per mode ⓘ</span></div>`:""}
 <div class="ctl">λ range: <button data-x="0.42,2.6">Roman bands</button><button data-x="0.3,5">0.3–5 µm</button><button data-x="0.1,6">0.1–6 µm</button><button data-x="rest">rest UV–NIR</button> <span class="muted">drag to zoom, double-click to reset</span></div>
 <div id="psed"></div><div class="row2">${hasCut?`<div class="cut"><img data-src="cut/${id}.png" alt="cutout" title="F213/F158/F106, 6 arcsec"><img data-src="cut/${id}_bands.png" alt="bands" title="F062 F106 F146 F158 F213, 4 arcsec each" style="width:100%;height:auto;image-rendering:pixelated;margin-top:4px" onerror="this.remove()"></div>`:""}<div id="ppz"></div></div><div id="psfh"></div><div id="ppar"></div>`;
-box.querySelectorAll("input[data-v]").forEach(i=>i.onchange=()=>{VIEW[i.dataset.v]=i.checked;plotAll(F);});
+box.querySelectorAll("input[data-v]").forEach(i=>i.onchange=()=>{VIEW[i.dataset.v]=i.checked;plotAll(F);});const zs=$("zmsel");if(zs)zs.onchange=()=>{VIEW.zmsel=zs.value;plotAll(F);};
 box.querySelectorAll("button[data-x]").forEach(b=>b.onclick=()=>{let r;if(b.dataset.x==="rest"){const z=F.uniform.zbest;r=[0.09*(1+z),2.5*(1+z)];}else r=b.dataset.x.split(",").map(Number);
 XR=r.map(Math.log10);Plotly.relayout("psed",{"xaxis.range":XR,"yaxis.range":yr(F)});});
 loadImgs(box);plotAll(F);}
